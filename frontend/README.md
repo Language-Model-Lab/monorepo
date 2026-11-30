@@ -1,65 +1,75 @@
 # Frontend
 
-The browser interface for Pre Trained Fast Lab. It lets you type a prompt, set up two model configurations side by side, optionally add an intervention (attention or MLP), send everything to the backend, and compare the two generated answers.
+The browser allows users to type a prompt, set up two model configurations side by side, optionally add an intervention, send everything to the backend, and compare the two generated answers.
 
-It is plain HTML, CSS, and JavaScript. There is no build step.
-
-## Extensions needed
-
-VSCode has a live server extension that needs to be downloaded
+The frontend is written in HTML, CSS, and JavaScript, and uses Vite for development and production builds.
 
 ## Files
 
-|File            |          What it is
-|                |
-|`index.html`    | 	  The page itself. It holds the prompt box, the two configuration forms, the intervention panels, the result boxes, and 
-|                |     the stats. It also loads style.css, app.js, and the D3.js library.
-|                |
-|`style.css`     |     All the styling: layout, colors, buttons, forms, tooltips, and the tutorial.
-|                |
-|`app.js`        |     All the page behavior (see below).
-|                |
-|`img/tutorial/` |     The five images shown in the step-by-step tutorial (tutorial1.png to tutorial5.png).
+| File | Description |
+|---|---|
+| `index.html` | Page structure, configuration forms, intervention controls, and result panels. |
+| `style.css` | Layout, styling, buttons, forms, and tooltips. |
+| `app.js` | Interface behavior and communication with the backend. |
+| `img/tutorial/` | Tutorial images. |
+| `package.json` | Frontend dependencies and npm scripts. |
+| `package-lock.json` | Locked dependency versions for reproducible installations. |
 
-## What app.js do
+## Frontend functionality
 
-- Reads the inputs from the configuration forms and the intervention panels (attention heads, MLP proportion and seed, layers).
+- Reads and validates configuration and intervention inputs.
+- Constructs JSON requests and sends them to the backend via `POST /generate`.
+- Displays generated responses, latency, and token statistics.
+- Manages interface controls, loading indicators, error messages, and the interactive tutorial.
 
-- Builds the JSON request and sends it to the backend with POST /generate.
+## Running locally
 
-- Shows the results: the two generated texts, plus latency and token stats.
+Node.js and npm are required.
 
-- Handles the interface: Single/Double Model switch, Reset buttons, the system prompt toggle, the intervention toggles, input limits, the   loading animation, error messages, and the tutorial slideshow.
+### 1. Install frontend dependencies
 
-## How the files work together
+From the repository root:
 
-`index.html` is the page. The browser loads `style.css` to style it and `app.js` to make it work. When you click Run Comparison, `app.js` collects what you entered, sends it to the backend at `http://127.0.0.1:8000/generate`, and writes the answers back into the result boxes on the page.
-
-## Run it
-
-First time (Only once and never needed again):
-
-run 
-``` bash
-cd monorepo
+```bash
 cd frontend
-npm install
+npm ci
 ```
 
-1, Start the backend from the repository root by pasting this into terminal:
+Repeat this step when the frontend dependencies change.
+
+### 2. Start the backend
+
+From the repository root:
 
 ```bash
 uv run --locked --all-packages --all-groups python -m uvicorn kernel_backend.api:app
 ```
 
-2, Move into frontend file
+### 3. Start the frontend
 
-```bash
-cd frontend
-```
-
-3, Run Vite to copy and paste local host onto your chosen browser:
+In a separate terminal, from the `frontend/` directory:
 
 ```bash
 npm run dev
 ```
+
+Open the URL displayed in the terminal.
+Vite uses port 5173 by default. If the frontend is served from a different port, update the allowed CORS origins in the backend's api.py accordingly and restart the backend.
+
+## Testing
+
+Run the frontend tests from the `frontend/` directory:
+
+```bash
+npm test
+```
+
+## Production build
+
+To generate an optimized production build:
+
+```bash
+npm run build
+```
+
+The generated files are placed in `dist/`. This step is optional and not required for local development.

@@ -52,17 +52,34 @@ uv run --locked --all-packages --all-groups python -m uvicorn kernel_backend.api
 Startup loads `Qwen/Qwen3-0.6B` and may download its tokenizer and model weights.
 Allow sufficient memory for the model. Device placement is selected automatically.
 
-- Backend is installed as the `kernel_backend` Python package, so this entry point also works from `backend/`.
-
 ## Start the frontend
 
-The frontend is located in `frontend/` and consists of plain HTML, CSS, and JavaScript. For local development, open `frontend/index.html` using VS Code Live Server. By default, Live Server serves the frontend at <http://localhost:5500>. The FastAPI backend must be started separately and is expected to run at <http://127.0.0.1:8000>. The frontend sends generation requests to the backend through `POST /generate`.
+The frontend is located in `frontend/` and consists of HTML, CSS, and JavaScript, using Vite as the development server. Node.js and npm are required.
+
+From the repository root, install the frontend dependencies and start the development server:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+By default, Vite serves the frontend at <http://localhost:5173>. The FastAPI backend must be started separately. The frontend sends generation requests to the backend through `POST /generate`. If Vite uses a different port, update the allowed CORS origins in the backend's `api.py` and restart the backend.
+
+For additional information on frontend development, testing, and production builds, see the [frontend README](frontend/README.md).
 
 ## Run tests
 
-- Run each block from the repository root. Subshells keep your shell in the root
-after each command. Each suite retains its component's working directory and
-pytest configuration, while `uv run` selects the shared environment.
+- Run each block from the repository root.
+
+### Frontend
+
+The frontend uses Vitest for automated testing. After installing the frontend dependencies:
+
+```bash
+cd frontend
+npm test
+```
 
 ### Backend
 
@@ -101,8 +118,7 @@ NVIDIA GPU.
 - Extension builds also require a compatible CUDA toolkit/compiler and
 host C++ compiler. 
 - Ninja is included in quant's dependencies.
-- CUDA extension sources currently target compute capability 8.9 by default. 
-- First use may compile an extension. The migration baseline is **9 passed, 58 deselected**; check for skipped tests when validating a machine without CUDA.
+- The migration baseline is **9 passed, 58 deselected**; check for skipped tests when validating a machine without CUDA.
 
 ### Quant real model
 
@@ -133,24 +149,11 @@ commands. Run scripts from `quant/` through the shared environment, for example:
 ```
 
 *Note:* Preserve results and validation logs separately when they are needed for comparison.
-Performance experiments require controlled hardware conditions which means passing tests
-alone does not establish benchmark equivalence.
+Performance experiments require controlled hardware conditions which means passing tests alone does not establish benchmark equivalence.
 
-## Dependency changes
+## Updating Python dependencies
 
-Edit the relevant component's `pyproject.toml`, then run from the repository root:
+After modifying a component's pyproject.toml, update the workspace lockfile and synchronize the environment from the repository root:
 
-```bash
 uv lock
 uv sync --locked --all-packages --all-groups
-```
-
-Review version changes in the root lockfile and run the affected test suites.
-Keep pytest and other development-only tools in dependency groups.
-
-For a consistency check without installing packages:
-
-```bash
-uv lock --check
-git diff --check
-```
