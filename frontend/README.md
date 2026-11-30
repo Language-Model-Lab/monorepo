@@ -1,6 +1,6 @@
 # Frontend
 
-The browser allows users to type a prompt, set up two model configurations side by side, optionally add an intervention, send everything to the backend, and compare the two generated answers.
+The browser interface allows users to type a prompt, set up two model configurations side by side, optionally add an intervention, send everything to the backend, and compare the two generated answers.
 
 The frontend is written in HTML, CSS, and JavaScript, and uses Vite for development and production builds.
 
