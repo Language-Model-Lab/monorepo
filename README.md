@@ -24,8 +24,7 @@ First install uv and Python 3.14, run the following from the repository root:
 uv sync --locked --all-packages --all-groups
 ```
 
-- This installs both Python workspace components and their development dependencies into the root `.venv`. `--locked` rejects an old lockfile instead of changing it.
-- Make sure to run this after cloning or pulling dependency changes.
+- This installs both Python workspace components and their development dependencies into the root `.venv`. `--locked` rejects an old lockfile instead of changing it.Make sure to run this after cloning or pulling dependency changes.
 
 - Manual environment activation is unnecessary. If an environment from another
 checkout is active, you can `deactivate` it first. Use `uv run` to put shared environment tools, including Ninja for CUDA extension builds, on PATH.  
@@ -53,8 +52,7 @@ uv run --locked --all-packages --all-groups python -m uvicorn kernel_backend.api
 Startup loads `Qwen/Qwen3-0.6B` and may download its tokenizer and model weights.
 Allow sufficient memory for the model. Device placement is selected automatically.
 
-- Backend is installed as the `kernel_backend` Python package, so this entry point
-also works from `backend/`. Importing the API still loads the model immediately.
+- Backend is installed as the `kernel_backend` Python package, so this entry point also works from `backend/`.
 
 ## Start the frontend
 
