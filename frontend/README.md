@@ -37,12 +37,29 @@ VSCode has a live server extension that needs to be downloaded
 
 ## Run it
 
+First time (Only once and never needed again):
+
+run 
+``` bash
+cd monorepo
+cd frontend
+npm install
+```
+
 1, Start the backend from the repository root by pasting this into terminal:
 
 ```bash
 uv run --locked --all-packages --all-groups python -m uvicorn kernel_backend.api:app
 ```
 
-2, In VS Code, right-click frontend/index.html and choose Open with Live Server.
+2, Move into frontend file
 
-NOTE: Opening `index.html` by double-clicking will not work, because the browser blocks requests from local files.
+```bash
+cd frontend
+```
+
+3, Run Vite to copy and paste local host onto your chosen browser:
+
+```bash
+npm run dev
+```
