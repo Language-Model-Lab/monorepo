@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title> LLM 👻</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>   
-    <script src="app.js" defer></script>
+    <script type="module" src="app.js"></script>
+    <script type="module" src="tour.js"></script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -37,7 +38,7 @@
 
         <!------------ SHARED ------------>
         <div id="shared">
-            <p>Dont know how it works? Click Here: <button id="helpBtn"> Simple Tutorial</button> </p>
+            <p>Dont know how it works? Click Here: <button id="helpBtn"> Simple Tutorial</button> <button id="start-tour">Start Tour</button></p>
         </div>
 
         <!-- Your Main Tutorial Div (Hidden by default using styles or your existing setup) -->
@@ -45,7 +46,7 @@
             <div class="tutorial-card">
                 
                 <!-- Left Navigation Arrow -->
-                <button id="prevBtn" class="nav-arrow"><=</button>
+                <button id="prevBtn" class="nav-arrow">&lt;=</button>
                 
                 <!-- Central Display Window -->
                 <div class="display-window">
@@ -54,27 +55,24 @@
                 </div>
                 
                 <!-- Right Navigation Arrow -->
-                <button id="nextBtn" class="nav-arrow">=></button>
+                <button id="nextBtn" class="nav-arrow">&lt;=</button>
 
             </div>
         </div>
 
         <!------------ MODEL OPTION ------------>
         <div class="model-option">
-            <button id="single-model">Single Model</button>
-            <button id="double-model">Double Model</button>
-            | 
             <button id="system-prompt">System Prompt</button>
         </div>
         
         <!------------ MODEL ------------>
-        <div class="horizontal-container">
+        <div id="model" class="horizontal-container">
             <div id="model-1">
                 <div id="model-info-1" class="model-info">
                     <h1>Model 1</h1>
                     <div class="tooltip-container">
                         ???
-                        <span class="tooltip-text">This box will give you the output when you run your prompt</span>
+                        <span class="tooltip-text">The text this model generates in response to your prompt</span>
                     </div>
                     <p>16-bit · no ablation</p>
                 </div>
@@ -87,7 +85,7 @@
                     <h1>Model 2</h1>
                     <div class="tooltip-container">
                         ???
-                        <span class="tooltip-text">This box will give you the output when you run your prompt</span>
+                        <span class="tooltip-text">The text this model generates in response to your prompt</span>
                     </div>
                     <p>INT8 · 4 heads off · zero ablation</p>
                 </div>
@@ -120,51 +118,51 @@
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">The maximum token allowed to run this prompt [1 - 100]</span>
+                            <span class="tooltip-text">The maximum number of new tokens (word pieces) the model can generate. The prompt does not count [1 - 100]</span>
                         </div>
-                        <h1>max_new_tokens: </h1><input type="number" step="1" name="max-token1" value="50" disabled>
+                        <h1>max_new_tokens: </h1><input type="number" step="1" name="max-token1" value="50" >
                     </label> 
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Does Samples</span>
+                            <span class="tooltip-text">Off: always picks the single most likely next token, so the output is the same each run. On: picks the next token at random from the model's probabilities, so the output can vary</span>
                         </div>
-                        <h1>do_sample: </h1><input type="checkbox" name="do-sample1" disabled>
+                        <h1>do_sample: </h1><input type="checkbox" name="do-sample1" >
                     </label> 
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">The temperature that the prompt will run [0 - 10]</span>
+                            <span class="tooltip-text">Scales how random the sampling is. Lower values favor likely tokens, higher values make less likely tokens more probable. Only used when do_sample is on [0 - 10]</span>
                         </div>
-                        <h1>temperature: </h1><input type="number" step="0.1" name="temperature1" value="0.8" disabled>
+                        <h1>temperature: </h1><input type="number" step="0.1" name="temperature1" value="0.8" >
                     </label> 
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Top K amount [0 - 100]</span>
+                            <span class="tooltip-text">Only the K most likely next tokens can be picked. 0 turns it off. Only used when do_sample is on [0 - 100]</span>
                         </div>
-                        <h1>top_k: </h1><input type="number" step="1" name="top-k1" value="50" disabled>
+                        <h1>top_k: </h1><input type="number" step="1" name="top-k1" value="50" >
                     </label> 
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Top P amount [0 - 1]</span>
+                            <span class="tooltip-text">Only the smallest group of top tokens whose probabilities add up to P can be picked. Only used when do_sample is on [0 - 1]</span>
                         </div>
-                        <h1>top_p: </h1><input type="number" step="0.01" name="top-p1" value="0.95" disabled>
+                        <h1>top_p: </h1><input type="number" step="0.01" name="top-p1" value="0.95" >
                     </label> 
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">How many times it repeats [0 - 50]</span>
+                            <span class="tooltip-text">Lowers the chance of tokens that already appeared. 1 means no penalty, higher values discourage repetition more [0 - 50]</span>
                         </div>
-                        <h1>repetition_penalty: </h1><input type="number" step="0.1" name="repetition-penalty1" value="1.1" disabled>
+                        <h1>repetition_penalty: </h1><input type="number" step="0.1" name="repetition-penalty1" value="1.1" >
                     </label> 
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Allows the computer to think deeper</span>
+                            <span class="tooltip-text">Lets the model write out its reasoning before the final answer (Qwen3 thinking mode). Usually produces longer, slower output</span>
                         </div>
-                        <h1>enable_thinking: </h1><input type="checkbox" name="enable-thinking1" disabled>
+                        <h1>enable_thinking: </h1><input type="checkbox" name="enable-thinking1" >
                     </label>
                 </form>
             </div>
@@ -175,49 +173,49 @@
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">The maximum token allowed to run this prompt [1 - 100]</span>
+                            <span class="tooltip-text">The maximum number of new tokens (word pieces) the model can generate. The prompt does not count [1 - 100]</span>
                         </div>
                         <h1>max_new_tokens: </h1><input type="number" step="1" name="max-token2" value="50">
                     </label> 
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Does Samples</span>
+                            <span class="tooltip-text">Off: always picks the single most likely next token, so the output is the same each run. On: picks the next token at random from the model's probabilities, so the output can vary</span>
                         </div>
                         <h1>do_sample: </h1><input type="checkbox" name="do-sample2">
                     </label> 
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">The temperature that the prompt will run [0 - 10]</span>
+                            <span class="tooltip-text">Scales how random the sampling is. Lower values favor likely tokens, higher values make less likely tokens more probable. Only used when do_sample is on [0 - 10]</span>
                         </div>
                         <h1>temperature: </h1><input type="number" step="0.1" name="temperature2" value="0.8">
                     </label> 
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Top K amount [0 - 100]</span>
+                            <span class="tooltip-text">Only the K most likely next tokens can be picked. 0 turns it off. Only used when do_sample is on [0 - 100]</span>
                         </div>
                         <h1>top_k: </h1><input type="number" step="1" name="top-k2" value="50">
                     </label>
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Top P amount [0 - 1]</span>
+                            <span class="tooltip-text">Only the smallest group of top tokens whose probabilities add up to P can be picked. Only used when do_sample is on [0 - 1]</span>
                         </div>
                         <h1>top_p: </h1><input type="number" step="0.01" name="top-p2" value="0.95">
                     </label> 
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">How many times it repeats [0 - 50]</span>
+                            <span class="tooltip-text">Lowers the chance of tokens that already appeared. 1 means no penalty, higher values discourage repetition more [0 - 50]</span>
                         </div>
                         <h1>repetition_penalty: </h1><input type="number" step="0.1" name="repetition-penalty2" value="1.1">
                     </label>
                     <label>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Allows the computer to think deeper</span>
+                            <span class="tooltip-text">Lets the model write out its reasoning before the final answer (Qwen3 thinking mode). Usually produces longer, slower output</span>
                         </div>
                         <h1>enable_thinking: </h1><input type="checkbox" name="enable-thinking2">
                     </label>
@@ -225,422 +223,464 @@
             </div>
         </div>
 
-        <!------------ INTERVENTION A ------------>
-        <div id="horizontal-container">
-            <div id="intervention-a">
-                <div id="horizontal-container">  
-                    <h1>Intervention</h1>
-                    <div class="tooltip-container">
-                        ?
-                        <span class="tooltip-text">Intervention allows the user to tweak more specific things</span>
-                    </div>
-                    <input type="checkbox" id="intervention-toggle-a" checked>
-                </div>
-                <form class="generate-form">
-                    <div class="horizontal-container">
-                        <button type="button" id="attention-a">Attention</button>
-                        <button type="button" id="mlp-a">MLP</button>
-                    </div>
-                    <!-- Intervention layers -->
-                    <div class="horizontal-container">
+        <div id="intervention" class="horizontal-container">
+            <!------------ INTERVENTION A ------------>
+            <div class="intervention-box">
+                <div id="intervention-a">
+                    <div class="intervention-header">  
+                        <h1>Intervention</h1>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Runs Specific layers (Minimum of 1)</span>
+                            <span class="tooltip-text">Sets part of the model's internal values to zero in the layers you choose, to test how much the output depends on them</span>
                         </div>
-                        <h1>Layers: </h1>
-                        <div class="layers1">
-                            <label><h1>0</h1></label>
-                            <input type="checkbox" name="layer0" disabled checked>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>1</h1></label>
-                            <input type="checkbox" name="layer1" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>2</h1></label>
-                            <input type="checkbox" name="layer2" disabled checked>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>3</h1></label>
-                            <input type="checkbox" name="layer3" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>4</h1></label>
-                            <input type="checkbox" name="layer4" disabled checked>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>5</h1></label>
-                            <input type="checkbox" name="layer5" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>6</h1></label>
-                            <input type="checkbox" name="layer6" disabled checked>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>7</h1></label>
-                            <input type="checkbox" name="layer7" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>8</h1></label>
-                            <input type="checkbox" name="layer8" disabled checked>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>9</h1></label>
-                            <input type="checkbox" name="layer9" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>10</h1></label>
-                            <input type="checkbox" name="layer10" disabled checked>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>11</h1></label>
-                            <input type="checkbox" name="layer11" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>12</h1></label>
-                            <input type="checkbox" name="layer12" disabled checked>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>13</h1></label>
-                            <input type="checkbox" name="layer13" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>14</h1></label>
-                            <input type="checkbox" name="layer14" disabled checked>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>15</h1></label>
-                            <input type="checkbox" name="layer15" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>16</h1></label>
-                            <input type="checkbox" name="layer16" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>17</h1></label>
-                            <input type="checkbox" name="layer17" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>18</h1></label>
-                            <input type="checkbox" name="layer18" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>19</h1></label>
-                            <input type="checkbox" name="layer19" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>20</h1></label>
-                            <input type="checkbox" name="layer20" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>21</h1></label>
-                            <input type="checkbox" name="layer21" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>22</h1></label>
-                            <input type="checkbox" name="layer22" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>23</h1></label>
-                            <input type="checkbox" name="layer23" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>24</h1></label>
-                            <input type="checkbox" name="layer24" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>25</h1></label>
-                            <input type="checkbox" name="layer25" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>26</h1></label>
-                            <input type="checkbox" name="layer26" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>27</h1></label>
-                            <input type="checkbox" name="layer27" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>28</h1></label>
-                            <input type="checkbox" name="layer28" disabled>
-                        </div>
-                        <div class="layers1">
-                            <label><h1>29</h1></label>
-                            <input type="checkbox" name="layer29" disabled>
-                        </div>
+                        <input type="checkbox" id="intervention-toggle-a" checked>
                     </div>
-
-                    <!-- Display different input depending on intervention-->
-                    <div id="intervention-display-a">
-                        <div id="attention-info-a" class="horizontal-container">
+                    <form class="generate-form">
+                        <div class="horizontal-container">
+                            <button type="button" id="attention-a">Attention</button>
+                            <button type="button" id="mlp-a">MLP</button>
+                        </div>
+                        <!-- Intervention layers -->
+                        <div class="horizontal-container">
                             <div class="tooltip-container">
                                 ?
-                                <span class="tooltip-text">How many heads (Minimum of 1)</span>
+                                <span class="tooltip-text">The layers where the intervention is applied. Layer 0 is closest to the input. Pick at least 1. Other layers run normally</span>
                             </div>
-                            <h1>Head Index: </h1>
-                            <div class="idxs1" >
+                            <h1>Layers: </h1>
+                            <div class="layers1">
                                 <label><h1>0</h1></label>
-                                <input type="checkbox" name="head-idxs0" disabled checked>
+                                <input type="checkbox" name="layer0" checked>
                             </div>
-                            <div class="idxs1">
+                            <div class="layers1">
                                 <label><h1>1</h1></label>
-                                <input type="checkbox" name="head-idxs1" disabled checked>
+                                <input type="checkbox" name="layer1" >
                             </div>
-                            <div class="idxs1">
+                            <div class="layers1">
                                 <label><h1>2</h1></label>
-                                <input type="checkbox" name="head-idxs2" disabled checked>
+                                <input type="checkbox" name="layer2" checked>
                             </div>
-                            <div class="idxs1">
+                            <div class="layers1">
                                 <label><h1>3</h1></label>
-                                <input type="checkbox" name="head-idxs3" disabled checked>
+                                <input type="checkbox" name="layer3">
                             </div>
-                            <div class="idxs1">
+                            <div class="layers1">
                                 <label><h1>4</h1></label>
-                                <input type="checkbox" name="head-idxs4" disabled checked>
+                                <input type="checkbox" name="layer4" checked>
                             </div>
-                            <div class="idxs1">
+                            <div class="layers1">
                                 <label><h1>5</h1></label>
-                                <input type="checkbox" name="head-idxs5" disabled checked>
+                                <input type="checkbox" name="layer5">
                             </div>
-                            <div class="idxs1">
+                            <div class="layers1">
                                 <label><h1>6</h1></label>
-                                <input type="checkbox" name="head-idxs6" disabled checked>
+                                <input type="checkbox" name="layer6"  checked>
                             </div>
-                            <div class="idxs1">
+                            <div class="layers1">
                                 <label><h1>7</h1></label>
-                                <input type="checkbox" name="head-idxs7" disabled checked>
+                                <input type="checkbox" name="layer7" >
                             </div>
-                            <div class="idxs1">
+                            <div class="layers1">
                                 <label><h1>8</h1></label>
-                                <input type="checkbox" name="head-idxs8" disabled checked>
+                                <input type="checkbox" name="layer8"  checked>
                             </div>
-                            <div class="idxs1">
+                            <div class="layers1">
                                 <label><h1>9</h1></label>
-                                <input type="checkbox" name="head-idxs9" disabled checked>
+                                <input type="checkbox" name="layer9" >
                             </div>
-                            <div class="idxs1">
+                            <div class="layers1">
                                 <label><h1>10</h1></label>
-                                <input type="checkbox" name="head-idxs10" disabled checked>
+                                <input type="checkbox" name="layer10"  checked>
+                            </div>
+                            <div class="layers1">
+                                <label><h1>11</h1></label>
+                                <input type="checkbox" name="layer11" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>12</h1></label>
+                                <input type="checkbox" name="layer12"  checked>
+                            </div>
+                            <div class="layers1">
+                                <label><h1>13</h1></label>
+                                <input type="checkbox" name="layer13" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>14</h1></label>
+                                <input type="checkbox" name="layer14"  checked>
+                            </div>
+                            <div class="layers1">
+                                <label><h1>15</h1></label>
+                                <input type="checkbox" name="layer15" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>16</h1></label>
+                                <input type="checkbox" name="layer16" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>17</h1></label>
+                                <input type="checkbox" name="layer17" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>18</h1></label>
+                                <input type="checkbox" name="layer18" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>19</h1></label>
+                                <input type="checkbox" name="layer19" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>20</h1></label>
+                                <input type="checkbox" name="layer20" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>21</h1></label>
+                                <input type="checkbox" name="layer21" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>22</h1></label>
+                                <input type="checkbox" name="layer22" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>23</h1></label>
+                                <input type="checkbox" name="layer23" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>24</h1></label>
+                                <input type="checkbox" name="layer24" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>25</h1></label>
+                                <input type="checkbox" name="layer25" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>26</h1></label>
+                                <input type="checkbox" name="layer26" >
+                            </div>
+                            <div class="layers1">
+                                <label><h1>27</h1></label>
+                                <input type="checkbox" name="layer27" >
                             </div>
                         </div>
-                        <div id="mlp-info-a" class="horizontal-container">
-                            <label><h1>Proportion: </h1><input type="number" step="0.01" min="0" max="1" name="proportion" value="0.65" disabled></label>
-                            <label><h1>Seed: </h1><input type="number" step="1" min="0" max="100" name="seed" value="42" disabled></label>
+
+                        <!-- Display different input depending on intervention-->
+                        <div id="intervention-display-a">
+                            <div id="attention-info-a" class="horizontal-container">
+                                <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">The attention heads set to zero in each chosen layer. Pick at least 1</span>
+                                </div>
+                                <h1>Head Index: </h1>
+                                <div class="idxs1" >
+                                    <label><h1>0</h1></label>
+                                    <input type="checkbox" name="head-idxs0"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>1</h1></label>
+                                    <input type="checkbox" name="head-idxs1"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>2</h1></label>
+                                    <input type="checkbox" name="head-idxs2"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>3</h1></label>
+                                    <input type="checkbox" name="head-idxs3"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>4</h1></label>
+                                    <input type="checkbox" name="head-idxs4"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>5</h1></label>
+                                    <input type="checkbox" name="head-idxs5"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>6</h1></label>
+                                    <input type="checkbox" name="head-idxs6"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>7</h1></label>
+                                    <input type="checkbox" name="head-idxs7"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>8</h1></label>
+                                    <input type="checkbox" name="head-idxs8"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>9</h1></label>
+                                    <input type="checkbox" name="head-idxs9"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>10</h1></label>
+                                    <input type="checkbox" name="head-idxs10"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>11</h1></label>
+                                    <input type="checkbox" name="head-idxs11"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>12</h1></label>
+                                    <input type="checkbox" name="head-idxs12"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>13</h1></label>
+                                    <input type="checkbox" name="head-idxs13"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>14</h1></label>
+                                    <input type="checkbox" name="head-idxs14"  checked>
+                                </div>
+                                <div class="idxs1">
+                                    <label><h1>15</h1></label>
+                                    <input type="checkbox" name="head-idxs15"  checked>
+                                </div>
+                            </div>
+                            <div id="mlp-info-a" class="horizontal-container">
+                                <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">The fraction of the MLP's hidden units set to zero in each chosen layer, picked at random. 0.65 means 65% [0 - 1]</span>
+                                </div>
+                                <label><h1>Proportion: </h1><input type="number" step="0.01" min="0" max="1" name="proportion" value="0.65" ></label>
+                                <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">The seed for the random choice of units. The same seed zeroes the same units, so runs are repeatable [0 - 100]</span>
+                                </div>
+                                <label><h1>Seed: </h1><input type="number" step="1" min="0" max="100" name="seed" value="42" ></label>
+                            </div>
                         </div>
-                    </div>
-                </form>
+                    </form>
+                </div>
             </div>
-        </div>
 
-        <!------------ INTERVENTION B ------------>
-        <div id="horizontal-container">
-            <div id="intervention-b">
-                <div id="horizontal-container">  
-                    <h1>Intervention</h1>
-                    <div class="tooltip-container">
-                        ?
-                        <span class="tooltip-text">Intervention allows the user to tweak more specific things</span>
-                    </div>
-                    <input type="checkbox" id="intervention-toggle-b" checked>
-                </div>
-                <form class="generate-form">
-                    <div class="horizontal-container">
-                        <button type="button" id="attention-b">Attention</button>
-                        <button type="button" id="mlp-b">MLP</button>
-                    </div>
-                    <!-- Intervention layers -->
-                    <div class="horizontal-container">
+            <!------------ INTERVENTION B ------------>
+            <div class="intervention-box">
+                <div id="intervention-b">
+                    <div class="intervention-header">  
+                        <h1>Intervention</h1>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Runs Specific layers (Minimum of 1)</span>
+                            <span class="tooltip-text">Sets part of the model's internal values to zero in the layers you choose, to test how much the output depends on them</span>
                         </div>
-                        <h1>Layers: </h1>
-                        <div class="layers2">
-                            <label><h1>0</h1></label>
-                            <input type="checkbox" name="layer0">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>1</h1></label>
-                            <input type="checkbox" name="layer1">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>2</h1></label>
-                            <input type="checkbox" name="layer2">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>3</h1></label>
-                            <input type="checkbox" name="layer3">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>4</h1></label>
-                            <input type="checkbox" name="layer4">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>5</h1></label>
-                            <input type="checkbox" name="layer5">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>6</h1></label>
-                            <input type="checkbox" name="layer6">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>7</h1></label>
-                            <input type="checkbox" name="layer7">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>8</h1></label>
-                            <input type="checkbox" name="layer8">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>9</h1></label>
-                            <input type="checkbox" name="layer9">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>10</h1></label>
-                            <input type="checkbox" name="layer10">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>11</h1></label>
-                            <input type="checkbox" name="layer11">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>12</h1></label>
-                            <input type="checkbox" name="layer12">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>13</h1></label>
-                            <input type="checkbox" name="layer13">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>14</h1></label>
-                            <input type="checkbox" name="layer14">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>15</h1></label>
-                            <input type="checkbox" name="layer15">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>16</h1></label>
-                            <input type="checkbox" name="layer16">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>17</h1></label>
-                            <input type="checkbox" name="layer17">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>18</h1></label>
-                            <input type="checkbox" name="layer18">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>19</h1></label>
-                            <input type="checkbox" name="layer19">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>20</h1></label>
-                            <input type="checkbox" name="layer20">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>21</h1></label>
-                            <input type="checkbox" name="layer21">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>22</h1></label>
-                            <input type="checkbox" name="layer22">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>23</h1></label>
-                            <input type="checkbox" name="layer23">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>24</h1></label>
-                            <input type="checkbox" name="layer24">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>25</h1></label>
-                            <input type="checkbox" name="layer25">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>26</h1></label>
-                            <input type="checkbox" name="layer26">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>27</h1></label>
-                            <input type="checkbox" name="layer27">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>28</h1></label>
-                            <input type="checkbox" name="layer28">
-                        </div>
-                        <div class="layers2">
-                            <label><h1>29</h1></label>
-                            <input type="checkbox" name="layer29">
-                        </div>
+                        <input type="checkbox" id="intervention-toggle-b" checked>
                     </div>
-
-                    <!-- Display different input depending on intervention-->
-                    <div id="intervention-display">
-                        <div id="attention-info-b" class="horizontal-container">
+                    <form class="generate-form">
+                        <div class="horizontal-container">
+                            <button type="button" id="attention-b">Attention</button>
+                            <button type="button" id="mlp-b">MLP</button>
+                        </div>
+                        <!-- Intervention layers -->
+                        <div class="horizontal-container">
                             <div class="tooltip-container">
                                 ?
-                                <span class="tooltip-text">How many heads (Minimum of 1)</span>
+                                <span class="tooltip-text">The layers where the intervention is applied. Layer 0 is closest to the input. Pick at least 1. Other layers run normally</span>
                             </div>
-                            <h1>Head Index: </h1>
-                            <div class="idxs2" >
+                            <h1>Layers: </h1>
+                            <div class="layers2">
                                 <label><h1>0</h1></label>
-                                <input type="checkbox" name="head-idxs0">
+                                <input type="checkbox" name="layer0" checked>
                             </div>
-                            <div class="idxs2">
+                            <div class="layers2">
                                 <label><h1>1</h1></label>
-                                <input type="checkbox" name="head-idxs1">
+                                <input type="checkbox" name="layer1">
                             </div>
-                            <div class="idxs2">
+                            <div class="layers2">
                                 <label><h1>2</h1></label>
-                                <input type="checkbox" name="head-idxs2">
+                                <input type="checkbox" name="layer2" checked>
                             </div>
-                            <div class="idxs2">
+                            <div class="layers2">
                                 <label><h1>3</h1></label>
-                                <input type="checkbox" name="head-idxs3">
+                                <input type="checkbox" name="layer3">
                             </div>
-                            <div class="idxs2">
+                            <div class="layers2">
                                 <label><h1>4</h1></label>
-                                <input type="checkbox" name="head-idxs4">
+                                <input type="checkbox" name="layer4" checked>
                             </div>
-                            <div class="idxs2">
+                            <div class="layers2">
                                 <label><h1>5</h1></label>
-                                <input type="checkbox" name="head-idxs5">
+                                <input type="checkbox" name="layer5">
                             </div>
-                            <div class="idxs2">
+                            <div class="layers2">
                                 <label><h1>6</h1></label>
-                                <input type="checkbox" name="head-idxs6">
+                                <input type="checkbox" name="layer6" checked>
                             </div>
-                            <div class="idxs2">
+                            <div class="layers2">
                                 <label><h1>7</h1></label>
-                                <input type="checkbox" name="head-idxs7">
+                                <input type="checkbox" name="layer7">
                             </div>
-                            <div class="idxs2">
+                            <div class="layers2">
                                 <label><h1>8</h1></label>
-                                <input type="checkbox" name="head-idxs8">
+                                <input type="checkbox" name="layer8" checked>
                             </div>
-                            <div class="idxs2">
+                            <div class="layers2">
                                 <label><h1>9</h1></label>
-                                <input type="checkbox" name="head-idxs9">
+                                <input type="checkbox" name="layer9">
                             </div>
-                            <div class="idxs2">
+                            <div class="layers2">
                                 <label><h1>10</h1></label>
-                                <input type="checkbox" name="head-idxs10">
+                                <input type="checkbox" name="layer10" checked>
+                            </div>
+                            <div class="layers2">
+                                <label><h1>11</h1></label>
+                                <input type="checkbox" name="layer11">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>12</h1></label>
+                                <input type="checkbox" name="layer12" checked>
+                            </div>
+                            <div class="layers2">
+                                <label><h1>13</h1></label>
+                                <input type="checkbox" name="layer13">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>14</h1></label>
+                                <input type="checkbox" name="layer14" checked>
+                            </div>
+                            <div class="layers2">
+                                <label><h1>15</h1></label>
+                                <input type="checkbox" name="layer15">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>16</h1></label>
+                                <input type="checkbox" name="layer16">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>17</h1></label>
+                                <input type="checkbox" name="layer17">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>18</h1></label>
+                                <input type="checkbox" name="layer18">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>19</h1></label>
+                                <input type="checkbox" name="layer19">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>20</h1></label>
+                                <input type="checkbox" name="layer20">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>21</h1></label>
+                                <input type="checkbox" name="layer21">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>22</h1></label>
+                                <input type="checkbox" name="layer22">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>23</h1></label>
+                                <input type="checkbox" name="layer23">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>24</h1></label>
+                                <input type="checkbox" name="layer24">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>25</h1></label>
+                                <input type="checkbox" name="layer25">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>26</h1></label>
+                                <input type="checkbox" name="layer26">
+                            </div>
+                            <div class="layers2">
+                                <label><h1>27</h1></label>
+                                <input type="checkbox" name="layer27">
                             </div>
                         </div>
-                        <div id="mlp-info-b" class="horizontal-container">
-                            <label><h1>Proportion: </h1><input type="number" step="0.01" min="0" max="1" name="proportion"></label>
-                            <label><h1>Seed: </h1><input type="number" step="1" min="0" max="100" name="seed"></label>
+
+                        <!-- Display different input depending on intervention-->
+                        <div id="intervention-display">
+                            <div id="attention-info-b" class="horizontal-container">
+                                <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">The attention heads set to zero in each chosen layer. Pick at least 1</span>
+                                </div>
+                                <h1>Head Index: </h1>
+                                <div class="idxs2" >
+                                    <label><h1>0</h1></label>
+                                    <input type="checkbox" name="head-idxs0" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>1</h1></label>
+                                    <input type="checkbox" name="head-idxs1" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>2</h1></label>
+                                    <input type="checkbox" name="head-idxs2" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>3</h1></label>
+                                    <input type="checkbox" name="head-idxs3" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>4</h1></label>
+                                    <input type="checkbox" name="head-idxs4" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>5</h1></label>
+                                    <input type="checkbox" name="head-idxs5" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>6</h1></label>
+                                    <input type="checkbox" name="head-idxs6" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>7</h1></label>
+                                    <input type="checkbox" name="head-idxs7" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>8</h1></label>
+                                    <input type="checkbox" name="head-idxs8" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>9</h1></label>
+                                    <input type="checkbox" name="head-idxs9" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>10</h1></label>
+                                    <input type="checkbox" name="head-idxs10" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>11</h1></label>
+                                    <input type="checkbox" name="head-idxs11" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>12</h1></label>
+                                    <input type="checkbox" name="head-idxs12" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>13</h1></label>
+                                    <input type="checkbox" name="head-idxs13" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>14</h1></label>
+                                    <input type="checkbox" name="head-idxs14" checked>
+                                </div>
+                                <div class="idxs2">
+                                    <label><h1>15</h1></label>
+                                    <input type="checkbox" name="head-idxs15" checked>
+                                </div>
+                            </div>
+                            <div id="mlp-info-b" class="horizontal-container">
+                                <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">The fraction of the MLP's hidden units set to zero in each chosen layer, picked at random. 0.65 means 65% [0 - 1]</span>
+                                </div>
+                                <label><h1>Proportion: </h1><input type="number" step="0.01" min="0" max="1" name="proportion" value="0.65"></label>
+                                <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">The seed for the random choice of units. The same seed zeroes the same units, so runs are repeatable [0 - 100]</span>
+                                </div>
+                                <label><h1>Seed: </h1><input type="number" step="1" min="0" max="100" name="seed" value="42"></label>
+                            </div>
                         </div>
-                    </div>
-                </form>
+                    </form>
+                </div>
             </div>
         </div>
 
         <!------------ OTHER INFO ------------>
-        <div class="horizontal-container">
+        <div id="stats" class="horizontal-container">
             <div class="vertical-container">
                 <p>Condition A latency</p>
                 <p id="condition-a-latency"> N/A</p>

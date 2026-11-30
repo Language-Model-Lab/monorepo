@@ -354,35 +354,39 @@ input:disabled{
 }
  
 /* ---------- INTERVENTION ---------- */
-#intervention{
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+/* ---------- INTERVENTION A AND B (side by side) ---------- */
+.intervention-box{
+    flex: 1 1 0;               /* A and B each take half the row */
+    min-width: 0;              /* lets the box shrink so content can't push it wider */
+    align-self: stretch;       /* both boxes the same height */
+    box-sizing: border-box;
     padding: 16px 24px;
     background: white;
     border: 1px solid #e4e2dc;
     border-radius: 12px;
 }
- 
-#intervention h1{
+
+.intervention-header{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.intervention-header h1{
     margin: 0;
     font-size: 1.1rem;
 }
- 
-#intervention-toggle-a, #intervention-toggle-b{
-    align-self: flex-start;
-    width: 20px;
-    height: 20px;
-}
- 
-/* The form inside is already in a card, so remove its own box */
-#intervention .generate-form{
+
+/* The form is already inside a card, so remove its own box */
+.intervention-box .generate-form{
     padding: 0;
     border: none;
     background: none;
 }
- 
-#intervention .horizontal-container{
+
+/* Rows of buttons, layers and heads wrap onto new lines instead of overflowing */
+.intervention-box .horizontal-container{
     flex-wrap: wrap;
     justify-content: flex-start;
     gap: 8px;

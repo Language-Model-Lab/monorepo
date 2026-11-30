@@ -1,3 +1,5 @@
+import { buildIntervention, buildRequest } from "./request.js";
+
 // TUTORIAL
 const fileExtension = ".png"; 
 const totalImages = 5;
@@ -48,8 +50,6 @@ nextBtn.addEventListener('click', () => {
 });
 
 // MODEL OPTION
-const singleModel = document.getElementById("single-model");
-const doubleModel = document.getElementById("double-model");
 
 const modelReset = document.getElementById("model-reset");
 
@@ -72,6 +72,7 @@ const top_p2 = form2.querySelector('[name="top-p2"]');
 const repetition_penalty2 = form2.querySelector('[name="repetition-penalty2"]');
 const enable_thinking2 = form2.querySelector('[name="enable-thinking2"]');
 
+const default_layer = [0,2,4,6,8,10,12,14]; 
 
 // Reset button 1 and 2 creation
 const reset1 = document.createElement('button');
@@ -85,6 +86,22 @@ reset1.addEventListener('click', function(){
     form1.querySelector('[name="top-p1"]').value = parseFloat(0.95);
     form1.querySelector('[name="repetition-penalty1"]').value = parseFloat(1.1);
     form1.querySelector('[name="enable-thinking1"]').checked = false;
+
+    document.querySelector('#mlp-info-a [name="proportion"]').value = parseFloat(0.65);
+    document.querySelector('#mlp-info-a [name="seed"]').value = parseInt(42);
+
+    document.querySelectorAll('.layers1 input').forEach((i)=>{
+        if(default_layer.includes(parseInt(i.name.slice(5)))){
+            i.checked = true;
+        }
+        else{
+            i.checked = false;
+        }
+    })
+
+    document.querySelectorAll('.idxs1 input').forEach((i) => {
+        i.checked = true;
+    })
 })
 
 const reset2 = document.createElement('button');
@@ -98,68 +115,26 @@ reset2.addEventListener('click', function(){
     form2.querySelector('[name="top-p2"]').value = parseFloat(0.95);
     form2.querySelector('[name="repetition-penalty2"]').value = parseFloat(1.1);
     form2.querySelector('[name="enable-thinking2"]').checked = false;
-})
 
-// Swtiches from single model to double or back.
-singleModel.addEventListener('click', function(){
-    // change color
-    singleModel.style.backgroundColor = "black";
-    singleModel.style.color = "#dcdad4";
-    doubleModel.style.backgroundColor = "";
-    doubleModel.style.color = "black";
-    modelReset.replaceChildren(reset2);
-    //disable input
-    document.querySelectorAll('#input-prompt-1 input').forEach(input => {
-        input.disabled = true;
-    });
+    document.querySelector('#mlp-info-b [name="proportion"]').value = parseFloat(0.65);
+    document.querySelector('#mlp-info-b [name="seed"]').value = parseInt(42);
 
-    const defaultLayer = [0,2,4,6,8,10,12,14];
-    document.querySelectorAll('#intervention-a .generate-form input').forEach(input => {
-        if(input.name.startsWith("layer")){
-            const layerNumber = parseInt(input.name.slice(5));
-            input.checked = defaultLayer.includes(layerNumber);
+    document.querySelectorAll('.layers2 input').forEach((i)=>{
+        if(default_layer.includes(parseInt(i.name.slice(5)))){
+            i.checked = true;
         }
         else{
-            input.checked = false;
+            i.checked = false;
         }
-        input.disabled = true;
-        if(input.name.startsWith("head-idxs")){
-            input.checked = true;
-        }
-    });
-
-    //reset input value
-    form1.querySelector('[name="max-token1"]').value = parseInt(50);
-    form1.querySelector('[name="do-sample1"]').checked = false;
-    form1.querySelector('[name="temperature1"]').value = parseFloat(0.8);
-    form1.querySelector('[name="top-k1"]').value = parseInt(50);
-    form1.querySelector('[name="top-p1"]').value = parseFloat(0.95);
-    form1.querySelector('[name="repetition-penalty1"]').value = parseFloat(1.1);
-    form1.querySelector('[name="enable-thinking1"]').checked = false;
-})
-
-doubleModel.addEventListener('click', function(){
-    doubleModel.style.backgroundColor = "black";
-    doubleModel.style.color = "#dcdad4";
-    singleModel.style.backgroundColor = "#dcdad4";
-    singleModel.style.color = "black";
-    singleModel.addEventListener("mousedown", function(){
-        singleModel.style.backgroundColor = "#b6b4af";
     })
-    singleModel.addEventListener("mouseup", function(){
-        singleModel.style.backgroundColor = "#dcdad4";
+
+    document.querySelectorAll('.idxs2 input').forEach((i) => {
+        i.checked = true;
     })
-    modelReset.replaceChildren(reset1, reset2);
-    document.querySelectorAll('#input-prompt-1 input').forEach(input => {
-        input.disabled = false;
-    });
-    document.querySelectorAll('#intervention-a .generate-form input').forEach(input => {
-        input.disabled = false;
-    });
 })
 
 // Call single button
-modelReset.replaceChildren(reset2);
+modelReset.replaceChildren(reset1, reset2);
 
 // Check out of bound inputs
 max_token1.addEventListener('input', function(){
@@ -239,12 +214,10 @@ const systemPromptDisplay = document.getElementById('system-prompt-display');
 systemPrompt.addEventListener('click', function(){
     if(systemPromptDisplay.style.display == 'none'){
         systemPromptDisplay.style.display = '';
-        document.getElementById('intervention-a').style.display = '';
 
     }
     else{
         systemPromptDisplay.style.display = 'none';
-        document.getElementById('intervention-a').style.display = 'none';
     }
 })
 
@@ -348,6 +321,49 @@ const run = document.getElementById("run");
 // Loading screen
 let loadingTimer;
 
+// DISPLAY INFO FUNCTIONS
+
+// Returns the numbers of the ticked boxes in a group
+// e.g. readChecked("layers1", "layer") gives [0, 2, 4]
+function readChecked(className, prefix) {
+    const numbers = [];
+    const boxes = document.querySelectorAll("." + className + " input");
+
+    boxes.forEach(function (box) {
+        if (box.checked) {
+            numbers.push(parseInt(box.name.replace(prefix, "")));
+        }
+    });
+
+    return numbers;
+}
+
+// Returns the info for configuration 1 or 2 depending on n
+function readGeneration(form, n) {
+    return {
+        max_new_tokens: parseInt(form.querySelector(`[name="max-token${n}"]`).value),
+        do_sample: form.querySelector(`[name="do-sample${n}"]`).checked,
+        temperature: parseFloat(form.querySelector(`[name="temperature${n}"]`).value),
+        top_k: parseInt(form.querySelector(`[name="top-k${n}"]`).value),
+        top_p: parseFloat(form.querySelector(`[name="top-p${n}"]`).value),
+        repetition_penalty: parseFloat(form.querySelector(`[name="repetition-penalty${n}"]`).value),
+        enable_thinking: form.querySelector(`[name="enable-thinking${n}"]`).checked
+    };
+}
+
+// Reads one intervention box. Returns null when its toggle is off
+function readIntervention(type, layerClass, headClass, mlpId) {
+    const box = document.getElementById(mlpId);
+    return buildIntervention(
+        type,
+        readChecked(layerClass, "layer"),
+        readChecked(headClass, "head-idxs"),
+        parseFloat(box.querySelector('[name="proportion"]').value),
+        parseInt(box.querySelector('[name="seed"]').value)
+    );
+}
+
+// RUN FUNCTIONS
 function startLoading() {
     const text1 = document.getElementById("model-1-text");
     const text2 = document.getElementById("model-2-text");
@@ -371,173 +387,47 @@ function stopLoading() {
     run.style.cursor = "";
 }
 
-
 run.addEventListener("click", async function(){
     // Preparing values
-    let generation1 = {
-        max_new_tokens: parseInt(form1.querySelector('[name="max-token1"]').value),
-        do_sample: form1.querySelector('[name="do-sample1"]').checked,
-        temperature: parseFloat(form1.querySelector('[name="temperature1"]').value),
-        top_k: parseInt(form1.querySelector('[name="top-k1"]').value),
-        top_p: parseFloat(form1.querySelector('[name="top-p1"]').value),
-        repetition_penalty: parseFloat(form1.querySelector('[name="repetition-penalty1"]').value),
-        enable_thinking: form1.querySelector('[name="enable-thinking1"]').checked,
-    }
-
-    let generation2;
-
-    // Create Layers
-    const layers2 = [];
-    const layers1 = [];
-
-    // Create head idxs
-    const head_idxs2 = [];
-    const head_idxs1 = [];
-
-    // Create mlp info
-    const proportion1 = document.querySelector('#mlp-info-a input[name="proportion"]').value;
-    const seed1 = document.querySelector('#mlp-info-a input[name="seed"]').value;
-
-    if(interventionToggleA.checked == false){
-        generation2 = {
-            generation:{
-                max_new_tokens: parseInt(form2.querySelector('[name="max-token2"]').value),
-                do_sample: form2.querySelector('[name="do-sample2"]').checked,
-                temperature: parseFloat(form2.querySelector('[name="temperature2"]').value),
-                top_k: parseInt(form2.querySelector('[name="top-k2"]').value),
-                top_p: parseFloat(form2.querySelector('[name="top-p2"]').value),
-                repetition_penalty: parseFloat(form2.querySelector('[name="repetition-penalty2"]').value),
-                enable_thinking: form2.querySelector('[name="enable-thinking2"]').checked,
-            }
-        }
-    }
-    else{
-
-        document.querySelectorAll('.layers2 input').forEach((l) => {
-            if(l.checked){
-                layers2.push(parseInt(l.name.slice(5)));
-            }
-        })
-
-        document.querySelectorAll('.layers1 input').forEach((l) => {
-            if(l.checked){
-                layers1.push(parseInt(l.name.slice(5)));
-            }
-        })
-
-        if(type_B === "attention"){
-            document.querySelectorAll('.idxs2 input').forEach((i) => {
-                if(i.checked){
-                    head_idxs2.push(parseInt(i.name.slice(9)));
-                }
-            })
-
-            document.querySelectorAll('.idxs1 input').forEach((i) => {
-                if(i.checked){
-                    head_idxs1.push(parseInt(i.name.slice(9)));
-                }
-            })
-
-            generation2 = {
-                generation:{
-                    max_new_tokens: parseInt(form2.querySelector('[name="max-token2"]').value),
-                    do_sample: form2.querySelector('[name="do-sample2"]').checked,
-                    temperature: parseFloat(form2.querySelector('[name="temperature2"]').value),
-                    top_k: parseInt(form2.querySelector('[name="top-k2"]').value),
-                    top_p: parseFloat(form2.querySelector('[name="top-p2"]').value),
-                    repetition_penalty: parseFloat(form2.querySelector('[name="repetition-penalty2"]').value),
-                    enable_thinking: form2.querySelector('[name="enable-thinking2"]').checked,
-                },
-                intervention: {
-                    type: type_B,
-                    layers: layers2,
-                    head_idxs: head_idxs2
-                }
-            }
-        }
-        else{
-            // Get intervention value
-            const proportion2 = document.querySelector('#mlp-info-b input[name="proportion"]').value;
-            const seed2 = document.querySelector('#mlp-info-b input[name="seed"]').value;
-
-            generation2 = {
-                generation:{
-                    max_new_tokens: parseInt(form2.querySelector('[name="max-token2"]').value),
-                    do_sample: form2.querySelector('[name="do-sample2"]').checked,
-                    temperature: parseFloat(form2.querySelector('[name="temperature2"]').value),
-                    top_k: parseInt(form2.querySelector('[name="top-k2"]').value),
-                    top_p: parseFloat(form2.querySelector('[name="top-p2"]').value),
-                    repetition_penalty: parseFloat(form2.querySelector('[name="repetition-penalty2"]').value),
-                    enable_thinking: form2.querySelector('[name="enable-thinking2"]').checked,
-                },
-                intervention: {
-                    type: type_B,
-                    layers: layers2,
-                    proportion: parseFloat(proportion2),
-                    seed: parseInt(seed2)
-                }
-            }
-        }
-    }
     const promptInput = document.getElementById('prompt-input');
 
-    //Creating submittion JSON file
-    let submit;
-    if(systemPromptDisplay.style.display == 'none'){
-        submit = {
-            prompt: promptInput.value,
-            configuration_a: {
-                generation: generation1
-            },
-            configuration_b: generation2
-        };
+    // Is the system prompt panel showing? (it also shows Intervention A)
+    const systemOn = systemPromptDisplay.style.display !== 'none';
+
+    // ----- Model 1 (A) -----
+    const generationA = readGeneration(form1, 1);
+    let systemPromptA = null;
+    let interventionA = null;
+
+    if (systemOn) {
+        systemPromptA = document.getElementById('system-prompt1').value;
     }
-    // Reconfigure for system prompt
-    else{
-        const systemPrompt1 = document.getElementById('system-prompt1');
-        const systemPrompt2 = document.getElementById('system-prompt2');
 
-        // Build intervention for A (null if its toggle is off)
-        let interventionA = null;
-        if(interventionToggleA.checked){
-            if(type_A === "attention"){
-                interventionA = {
-                    type: type_A,
-                    layers: layers1,
-                    head_idxs: head_idxs1
-                };
-            }
-            else{
-                interventionA = {
-                    type: type_A,
-                    layers: layers1,
-                    proportion: parseFloat(proportion1),
-                    seed: parseInt(seed1)
-                };
-            }
-        }
-
-        // B's system prompt (empty becomes null)
-        if(systemPrompt2.value === ''){
-            generation2.system_prompt = null;
-        }
-        else{
-            generation2.system_prompt = systemPrompt2.value;
-        }
-
-        //Creating submittion JSON file
-        submit = {
-            prompt: promptInput.value,
-            configuration_a: {
-                generation: generation1,
-                system_prompt: systemPrompt1.value === '' ? null : systemPrompt1.value,
-                intervention: interventionA
-            },
-            configuration_b: generation2
-        };
+    if(interventionToggleA.checked){
+        interventionA = readIntervention(type_A, "layers1", "idxs1", "mlp-info-a");
     }
+
+    // ----- Model 2 (B) -----
+    const generationB = readGeneration(form2, 2);
+    let systemPromptB = null;
+    let interventionB = null;
+
+    if (systemOn) {
+        systemPromptB = document.getElementById('system-prompt2').value;
+    }
+
+    if (interventionToggleB.checked) {
+        interventionB = readIntervention(type_B, "layers2", "idxs2", "mlp-info-b");
+    }
+
+    // ----- Put it all together -----
+    const submit = buildRequest(
+        promptInput.value,
+        { generation: generationA, systemPrompt: systemPromptA, intervention: interventionA },
+        { generation: generationB, systemPrompt: systemPromptB, intervention: interventionB }
+    );
     console.log(submit);
-    
+
     // FETCH JSON FILE
     run.disabled = true; 
     //Loading icon
@@ -563,8 +453,12 @@ run.addEventListener("click", async function(){
 
         document.getElementById("model-1-text").textContent = data.condition_a.text;
         document.getElementById("model-2-text").textContent = data.condition_b.text;
-        document.getElementById("condition-a-latency").textContent = data.condition_a.latency_ms + " ms";
-        document.getElementById("condition-b-latency").textContent = data.condition_b.latency_ms + " ms";
+        document.getElementById("condition-a-latency").textContent = Math.round(data.condition_a.latency_ms) + " ms";
+        document.getElementById("condition-b-latency").textContent = Math.round(data.condition_b.latency_ms) + " ms";
+        document.getElementById("condition-a-tokens").textContent = Math.round(data.condition_a.num_generated_tokens);
+        document.getElementById("condition-a-token-per-second").textContent = Math.round(data.condition_a.tokens_per_second);
+        document.getElementById("condition-b-tokens").textContent = Math.round(data.condition_b.num_generated_tokens);
+        document.getElementById("condition-b-token-per-second").textContent = Math.round(data.condition_b.tokens_per_second);
     } catch (error) {
         console.error(error);
         document.getElementById("model-1-text").textContent = "Could not reach the backend.";
