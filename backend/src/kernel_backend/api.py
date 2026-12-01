@@ -123,7 +123,7 @@ def generate(request:GenerateRequest):
         condition_b = response_b,
     )
 
-#The following class is needed to create custom closing behavior for
+#The following class is needed to explicit closing behavior for
 #interrupted requests using a StreamingResponse.
 #We need to ensure locks are released and processes terminated
 #in case connection is interrupted mid-stream.
