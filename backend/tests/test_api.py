@@ -7,15 +7,8 @@ from kernel_backend.schemas import (
     MLPScalingSettings,
     AttentionScalingSettings
     )
-from transformers import (
-    AutoTokenizer, 
-    AutoModelForCausalLM, 
-    StoppingCriteria, 
-    StoppingCriteriaList
-    )
 from kernel_backend.errors import InvalidLayerError, InvalidHeadError
 from kernel_backend.generation import GenerationResult
-import torch
 from kernel_backend import generation
 from kernel_backend import model as model_module
 from unittest.mock import MagicMock

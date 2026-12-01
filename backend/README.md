@@ -11,7 +11,7 @@ generation helpers, and attention/MLP interventions.
 - `src/kernel_backend/generation.py`: generation and intervention orchestration.
 - `src/kernel_backend/interventions.py`: attention head and MLP scaling and noise hooks.
 - `src/kernel_backend/errors.py`: custom error classes.
-- `tests/`: API endpoint, schema, generation helper, and intervention tests.
+- `tests/`: API endpoint, schema, generation helper, streaming, and intervention tests.
 - `JSON_examples/`: sample requests and responses.
 
 ## Development

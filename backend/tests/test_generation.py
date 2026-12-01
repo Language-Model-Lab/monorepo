@@ -1,17 +1,11 @@
 from kernel_backend.schemas import (
-GenerationSettings,
-InterventionSettings,
-GenerateRequest,
-GenerateResponse,
-ExperimentConfiguration,
-MLPScalingSettings,
-AttentionScalingSettings
-)
-from transformers import (
-    AutoTokenizer, 
-    AutoModelForCausalLM, 
-    StoppingCriteria, 
-    StoppingCriteriaList
+    GenerationSettings,
+    InterventionSettings,
+    GenerateRequest,
+    GenerateResponse,
+    ExperimentConfiguration,
+    MLPScalingSettings,
+    AttentionScalingSettings
     )
 from kernel_backend.generation import GenerationResult
 import torch
@@ -68,13 +62,14 @@ def test_SentenceBoundaryCriteria_no_end_char():
 def test_run_generation_no_intervention(monkeypatch):
     model = MagicMock()
     tokenizer = MagicMock()
+    streamer = MagicMock()
     prompt = "test"
     generation_settings = GenerationSettings()
     request = ExperimentConfiguration(generation=generation_settings)
 
     handle = MagicMock()
     
-    def fake_generate_text(model, tokenizer, system_prompt, prompt, settings):
+    def fake_generate_text(model, tokenizer, system_prompt, prompt, settings, streamer):
         return GenerationResult(
             generated_text="fake response",
             latency_ms=100.0,
@@ -92,7 +87,8 @@ def test_run_generation_no_intervention(monkeypatch):
                         model=model, 
                         tokenizer=tokenizer,
                         prompt=prompt,
-                        request=request
+                        request=request,
+                        streamer = streamer
                         )
 
     assert model_response.generated_text == "fake response"
@@ -103,6 +99,7 @@ def test_run_generation_no_intervention(monkeypatch):
 def test_run_generation_mlp_intervention(monkeypatch):
     model = MagicMock()
     tokenizer = MagicMock()
+    streamer = MagicMock()
     prompt = "test"
     generation_settings = GenerationSettings()
     intervention_settings = MLPScalingSettings(
@@ -120,7 +117,7 @@ def test_run_generation_mlp_intervention(monkeypatch):
     def fake_add_mlp_scaling(model, layer_idx, proportion, seed, scale):
         return handle, None, layer_idx, proportion
 
-    def fake_generate_text(model, tokenizer, system_prompt, prompt, settings):
+    def fake_generate_text(model, tokenizer, system_prompt, prompt, settings, streamer):
         return GenerationResult(
             generated_text="fake response",
             latency_ms=100.0,
@@ -144,7 +141,8 @@ def test_run_generation_mlp_intervention(monkeypatch):
                         model=model, 
                         tokenizer=tokenizer,
                         prompt=prompt,
-                        request=request
+                        request=request,
+                        streamer=streamer,
                         )
 
     assert handle.remove.call_count == 4
@@ -168,7 +166,7 @@ def test_run_generation_attention_intervention(monkeypatch):
     def fake_add_head_scaling(model, head_indices, layer_idx, scale):
         return handle, head_indices, layer_idx
 
-    def fake_generate_text(model, tokenizer, system_prompt, prompt, settings):
+    def fake_generate_text(model, tokenizer, system_prompt, prompt, settings, streamer):
         return GenerationResult(
             generated_text="fake response",
             latency_ms=100.0,
@@ -200,6 +198,7 @@ def test_run_generation_attention_intervention(monkeypatch):
 def test_run_generation_finally_behavior(monkeypatch):
     model = MagicMock()
     tokenizer = MagicMock()
+    streamer = MagicMock()
     prompt = "test"
     generation_settings = GenerationSettings()
     intervention_settings = AttentionScalingSettings(
@@ -216,7 +215,7 @@ def test_run_generation_finally_behavior(monkeypatch):
     def fake_add_head_scaling(model, head_indices, layer_idx, scale):
         return handle, head_indices, layer_idx
 
-    def fake_generate_text(model, tokenizer, system_prompt, prompt, settings):
+    def fake_generate_text(model, tokenizer, system_prompt, prompt, settings, streamer):
         raise RuntimeError("generation failed")
 
     monkeypatch.setattr(
@@ -236,7 +235,8 @@ def test_run_generation_finally_behavior(monkeypatch):
                                 model=model, 
                                 tokenizer=tokenizer,
                                 prompt=prompt,
-                                request=request
+                                request=request,
+                                streamer=streamer
                                 )
     assert handle.remove.call_count == 4
 

@@ -2,7 +2,7 @@
 
 An AI language model experimentation project combining a browser-based frontend, a FastAPI backend, weight only quantization, and CUDA benchmarking for Qwen3-0.6B.
 
-The repository uses a uv workspace so each Python component declares its own dependencies, while one root `uv.lock` and root `.venv` provide a shared development environment. The backend currently loads the standard model through Transformers; connecting it to quant's quantized inference path remains an integration step.
+The repository uses a uv workspace so each Python component declares its own dependencies, while one root `uv.lock` and root `.venv` provide a shared development environment.
 
 ## Repository layout
 
@@ -24,7 +24,8 @@ First install uv and Python 3.14, run the following from the repository root:
 uv sync --locked --all-packages --all-groups
 ```
 
-- This installs both Python workspace components and their development dependencies into the root `.venv`. `--locked` rejects an old lockfile instead of changing it.Make sure to run this after cloning or pulling dependency changes.
+- This installs both Python workspace components and their development dependencies into the root `.venv`. 
+`--locked` rejects an old lockfile instead of changing it. Run this after cloning or pulling dependency changes.
 
 - Manual environment activation is unnecessary. If an environment from another
 checkout is active, you can `deactivate` it first. Use `uv run` to put shared environment tools, including Ninja for CUDA extension builds, on PATH.  
@@ -70,7 +71,7 @@ For additional information on frontend development, testing, and production buil
 
 ## Run tests
 
-- Run each block from the repository root.
+Run each block from the repository root.
 
 ### Frontend
 
@@ -89,7 +90,7 @@ uv run --locked --all-packages --all-groups python -m pytest -c backend/pyprojec
 
 From `backend/`, use `uv run --locked --all-packages --all-groups python -m pytest -v -ra`.
 
-- Validates schemas, generation helpers, intervention functions, and API endpoint behavior. The baseline is **41 passed**. 
+- Validates schemas, generation helpers, intervention functions, streamed output, and API endpoint behavior. The expectation is **44 passed**. 
 
 ### Quant CPU
 
@@ -116,8 +117,7 @@ configuration excludes GPU and real-model tests: **52 passed, 15 deselected**.
 - Validates CUDA timing, streaming reads, and telemetry. It requires a CUDA capable
 NVIDIA GPU.
 - Extension builds also require a compatible CUDA toolkit/compiler and
-host C++ compiler. 
-- Ninja is included in quant's dependencies.
+host C++ compiler.
 - The migration baseline is **9 passed, 58 deselected**; check for skipped tests when validating a machine without CUDA.
 
 ### Quant real model
@@ -155,5 +155,7 @@ Performance experiments require controlled hardware conditions which means passi
 
 After modifying a component's pyproject.toml, update the workspace lockfile and synchronize the environment from the repository root:
 
+```bash
 uv lock
 uv sync --locked --all-packages --all-groups
+```

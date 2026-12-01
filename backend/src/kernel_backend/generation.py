@@ -54,7 +54,7 @@ class SentenceBoundaryCriteria(StoppingCriteria):
                 device=input_ids.device,
                 )
 
-def run_generation(model, tokenizer, prompt: str, request:ExperimentConfiguration) -> GenerationResult:
+def run_generation(model, tokenizer, prompt: str, request:ExperimentConfiguration, streamer=None) -> GenerationResult:
     generation_settings = request.generation
     intervention_settings = request.intervention
     handles = []
@@ -109,7 +109,8 @@ def run_generation(model, tokenizer, prompt: str, request:ExperimentConfiguratio
                                 tokenizer=tokenizer,
                                 system_prompt=request.system_prompt,
                                 prompt=prompt, 
-                                settings=generation_settings
+                                settings=generation_settings,
+                                streamer=streamer
                                 )
     finally:
         for handle in handles:
@@ -118,7 +119,7 @@ def run_generation(model, tokenizer, prompt: str, request:ExperimentConfiguratio
     return model_response
     
 
-def generate_text(model, tokenizer, system_prompt:str|None, prompt:str, settings: GenerationSettings) -> GenerationResult:
+def generate_text(model, tokenizer, system_prompt:str|None, prompt:str, settings: GenerationSettings, streamer=None) -> GenerationResult:
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
@@ -154,6 +155,9 @@ def generate_text(model, tokenizer, system_prompt:str|None, prompt:str, settings
         "stopping_criteria": [criteria]
         }
 
+    if streamer is not None:
+        generation_kwargs["streamer"] = streamer
+
     if settings.do_sample:
         generation_kwargs["temperature"] = settings.temperature
         generation_kwargs["top_k"] = settings.top_k
@@ -171,7 +175,7 @@ def generate_text(model, tokenizer, system_prompt:str|None, prompt:str, settings
         **inputs,
         **generation_kwargs,
         )
-
+    
     if device.type == "cuda":
         torch.cuda.synchronize(device)
 

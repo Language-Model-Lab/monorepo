@@ -91,3 +91,22 @@ InterventionSettings = Annotated[
     Field(discriminator="type"),
 ]
 
+#### Streamed Output Schemas ####
+
+class StreamChunk(StrictModel):
+    type: Literal["chunk"] = "chunk"
+    condition: Literal["a", "b"]
+    text: str
+
+class StreamSuccess(StrictModel):
+    type: Literal["success"] = "success"
+    condition: Literal["a", "b"]
+    latency_ms: float
+    num_generated_tokens: int
+    tokens_per_second: float
+
+class StreamError(StrictModel):
+    type: Literal["error"] = "error"
+    condition: Literal["a", "b"]
+    error_type: str
+    message: str
