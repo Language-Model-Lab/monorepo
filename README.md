@@ -71,6 +71,8 @@ For additional information on frontend development, testing, and production buil
 
 ## Run tests
 
+For detailed descriptions of all tests, please see the [testing README](documentation/TESTING.md).
+
 Run each block from the repository root.
 
 ### Frontend
@@ -90,66 +92,35 @@ uv run --locked --all-packages --all-groups python -m pytest -c backend/pyprojec
 
 From `backend/`, use `uv run --locked --all-packages --all-groups python -m pytest -v -ra`.
 
-- Validates schemas, generation helpers, intervention functions, streamed output, and API endpoint behavior. The expectation is **44 passed**. 
-
-### Quant CPU
-
+### Quant
+#### Quant CPU
 ```bash
 (
   cd quant &&
   uv run --locked --all-packages --all-groups python -m pytest -v -ra
 )
 ```
-
-- Validates quantization, layer replacement, fidelity helpers, and benchmark
-utilities. Tests use small randomly initialized models where needed. The default
-configuration excludes GPU and real-model tests: **52 passed, 15 deselected**.
-
-### Quant GPU
-
+#### Quant GPU
 ```bash
 (
   cd quant &&
   uv run --locked --all-packages --all-groups python -m pytest -v -ra -m gpu
 )
 ```
-
-- Validates CUDA timing, streaming reads, and telemetry. It requires a CUDA capable
-NVIDIA GPU.
-- Extension builds also require a compatible CUDA toolkit/compiler and
-host C++ compiler.
-- The migration baseline is **9 passed, 58 deselected**; check for skipped tests when validating a machine without CUDA.
-
-### Quant real model
-
+#### Quant real model
 ```bash
 (
   cd quant &&
   uv run --locked --all-packages --all-groups python -m pytest -v -ra -m model
 )
 ```
-
-- Validates prompt construction, quantized model surgery, preserved embedding ties,
-and generation using the real Qwen3-0.6B checkpoint. 
-- Requires a CUDA GPU and model weights, which may be downloaded. 
-- The migration baseline is **6 passed, 61 deselected**.
-
-- Record in [independent baselines] and [workspace validation] dedicated documentation
-
-## Quant experiments
-
-- See [quant's README](quant/README.md) for fidelity and performance experiment
-commands. Run scripts from `quant/` through the shared environment, for example:
-
+#### Quant experiments
 ```bash
 (
   cd quant &&
   uv run --locked --all-packages --all-groups python scripts/quant_error_report.py
 )
 ```
-
-*Note:* Preserve results and validation logs separately when they are needed for comparison.
-Performance experiments require controlled hardware conditions which means passing tests alone does not establish benchmark equivalence.
 
 ## Updating Python dependencies
 
