@@ -72,12 +72,10 @@ const top_p2 = form2.querySelector('[name="top-p2"]');
 const repetition_penalty2 = form2.querySelector('[name="repetition-penalty2"]');
 const enable_thinking2 = form2.querySelector('[name="enable-thinking2"]');
 
-const default_layer = [0,2,4,6,8,10,12,14]; 
-
 // Reset button 1 and 2 creation
 const reset1 = document.createElement('button');
 reset1.id = 'model-1-reset';
-reset1.textContent = 'Reset this model';
+reset1.textContent = 'Reset settings';
 reset1.addEventListener('click', function(){
     form1.querySelector('[name="max-token1"]').value = parseInt(50);
     form1.querySelector('[name="do-sample1"]').checked = false;
@@ -91,22 +89,17 @@ reset1.addEventListener('click', function(){
     document.querySelector('#mlp-info-a [name="seed"]').value = parseInt(42);
 
     document.querySelectorAll('.layers1 input').forEach((i)=>{
-        if(default_layer.includes(parseInt(i.name.slice(5)))){
-            i.checked = true;
-        }
-        else{
-            i.checked = false;
-        }
-    })
+        i.checked = false;
+    });
 
     document.querySelectorAll('.idxs1 input').forEach((i) => {
-        i.checked = true;
+        i.checked = false;
     })
 })
 
 const reset2 = document.createElement('button');
 reset2.id = 'model-2-reset';
-reset2.textContent = 'Reset this model';
+reset2.textContent = 'Reset settings';
 reset2.addEventListener('click', function(){
     form2.querySelector('[name="max-token2"]').value = parseInt(50);
     form2.querySelector('[name="do-sample2"]').checked = false;
@@ -120,16 +113,11 @@ reset2.addEventListener('click', function(){
     document.querySelector('#mlp-info-b [name="seed"]').value = parseInt(42);
 
     document.querySelectorAll('.layers2 input').forEach((i)=>{
-        if(default_layer.includes(parseInt(i.name.slice(5)))){
-            i.checked = true;
-        }
-        else{
-            i.checked = false;
-        }
-    })
+        i.checked = false;
+    });
 
     document.querySelectorAll('.idxs2 input').forEach((i) => {
-        i.checked = true;
+        i.checked = false;
     })
 })
 
@@ -222,7 +210,7 @@ systemPrompt.addEventListener('click', function(){
 })
 
 
-// TOGGLE INTERVENTION VISABILITY
+// TOGGLE INTERVENTION VISIBILITY
 const interventionToggleA = document.getElementById("intervention-toggle-a");
 const interventionVisibilityA = document.querySelector('#intervention-a .generate-form');
 interventionToggleA.addEventListener('change', function(){
@@ -321,6 +309,12 @@ const run = document.getElementById("run");
 // Loading screen
 let loadingTimer;
 
+// Indicators for when to stop/start loading animation on each condition
+const loadingConditions = {
+    a: false,
+    b: false
+};
+
 // DISPLAY INFO FUNCTIONS
 
 // Returns the numbers of the ticked boxes in a group
@@ -369,6 +363,9 @@ function startLoading() {
     const text2 = document.getElementById("model-2-text");
     let dots = 0;
 
+    loadingConditions.a = true;
+    loadingConditions.b = true;
+
     document.body.style.cursor = "wait";   // spinning cursor
     run.style.cursor = "wait";             // the button has its own cursor, so set it too
     text1.textContent = text2.textContent = "Generating";
@@ -376,8 +373,14 @@ function startLoading() {
     loadingTimer = setInterval(function () {
         dots = (dots + 1) % 4;                       // 0, 1, 2, 3, 0, ...
         const message = "Generating" + ".".repeat(dots);
-        text1.textContent = message;
-        text2.textContent = message;
+
+        if (loadingConditions.a) {
+            text1.textContent = message;
+        }
+
+        if (loadingConditions.b) {
+            text2.textContent = message;
+        }
     }, 400);
 }
 
@@ -428,42 +431,187 @@ run.addEventListener("click", async function(){
     );
     console.log(submit);
 
-    // FETCH JSON FILE
     run.disabled = true; 
+
+    // Clear previous generation outputs
+    document.getElementById("model-1-text").textContent = "";
+    document.getElementById("model-2-text").textContent = "";
+
+    // Clear previous metrics
+    for (const condition of ["a", "b"]) {
+    document.getElementById(`condition-${condition}-latency`).textContent = "—";
+    document.getElementById(`condition-${condition}-tokens`).textContent = "—";
+    document.getElementById(`condition-${condition}-token-per-second`).textContent = "—";
+    }
+
+    // Object for tracking completion state.
+    // Needed to decide where to display errors if they occur.
+    const completedConditions = {
+        a: false,
+        b: false
+    };
+
     //Loading icon
     startLoading();
-    //retrieves Json files
+
+    // Reader for the incoming HTTP response stream
+    let reader;
+
+    //Submit generation request and consume streamed response
     try {
-        const response = await fetch("http://127.0.0.1:8000/generate", {
+            const response = await fetch("http://127.0.0.1:8000/generate/stream", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(submit)
         });
 
-        const data = await response.json();
-        console.log(data);
-
         if (!response.ok) {
             // errors come back as { detail: [...] }
+            const data = await response.json();
+            console.log(data);
             const message = "Error: " + JSON.stringify(data.detail);
             document.getElementById("model-1-text").textContent = message;
             document.getElementById("model-2-text").textContent = message;
             return;
         }
 
-        document.getElementById("model-1-text").textContent = data.condition_a.text;
-        document.getElementById("model-2-text").textContent = data.condition_b.text;
-        document.getElementById("condition-a-latency").textContent = Math.round(data.condition_a.latency_ms) + " ms";
-        document.getElementById("condition-b-latency").textContent = Math.round(data.condition_b.latency_ms) + " ms";
-        document.getElementById("condition-a-tokens").textContent = Math.round(data.condition_a.num_generated_tokens);
-        document.getElementById("condition-a-token-per-second").textContent = Math.round(data.condition_a.tokens_per_second);
-        document.getElementById("condition-b-tokens").textContent = Math.round(data.condition_b.num_generated_tokens);
-        document.getElementById("condition-b-token-per-second").textContent = Math.round(data.condition_b.tokens_per_second);
+        // Stream consumption logic
+        reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+            const { done, value } = await reader.read();
+
+            if (done) {
+                break;
+            }
+
+            buffer += decoder.decode(value, { stream: true });
+
+            const lines = buffer.split("\n");
+            buffer = lines.pop();
+
+            for (const line of lines) {
+                if (!line.trim()) {
+                    continue;
+                }
+                const event = JSON.parse(line);
+                if (event.type === "chunk") {
+                    const elementId = event.condition === "a"
+                        ? "model-1-text"
+                        : "model-2-text";
+                    
+                    const element = document.getElementById(elementId);
+
+                    if (loadingConditions[event.condition]) {
+                        loadingConditions[event.condition] = false;
+                        element.textContent = "";
+                    }
+
+                    element.textContent += event.text;
+                }
+                else if (event.type === "success") {
+                    // Handle edge case where generation may have ended successfully,
+                    // but with no text generated, and disable loading state manually.
+                    if (loadingConditions[event.condition]) {
+                        loadingConditions[event.condition] = false;
+
+                        const elementId = event.condition === "a"
+                            ? "model-1-text"
+                            : "model-2-text";
+
+                        document.getElementById(elementId).textContent = "";
+                    }
+
+                    // Populate metrics
+                    document.getElementById(`condition-${event.condition}-latency`).textContent =
+                        Math.round(event.latency_ms) + " ms";
+                    document.getElementById(`condition-${event.condition}-tokens`).textContent =
+                        event.num_generated_tokens;
+                    document.getElementById(`condition-${event.condition}-token-per-second`).textContent =
+                        event.tokens_per_second.toFixed(2);
+
+                    completedConditions[event.condition] = true;
+                }
+                else if (event.type === "error") {
+                    const elementId = event.condition === "a"
+                        ? "model-1-text"
+                        : "model-2-text";
+
+                    const element = document.getElementById(elementId);
+
+                    if (loadingConditions[event.condition]) {
+                        element.textContent = "";
+                    }
+
+                    loadingConditions[event.condition] = false;
+
+                    element.textContent += "\nError: " + event.message;
+
+                    // Handle the case where a runtime error in condition A
+                    // prevents condition B from running. We need to stop its
+                    // loading state manually.
+                    if (event.error_type === "runtime_error" && event.condition === "a") {
+                        loadingConditions.b = false;
+
+                        document.getElementById("model-2-text").textContent =
+                            "Generation skipped due to an error in condition A.";
+
+                        completedConditions.b = true;
+                    }
+
+                    completedConditions[event.condition] = true;
+                }
+            }
+        }
+
+        buffer += decoder.decode();
+
+        if (buffer.trim()) {
+            throw new Error("Incomplete NDJSON response.");
+        }
+
+        //handles cases where the stream terminates between two valid JSON events
+        // without sending the expected terminal events
+        if (!completedConditions.a || !completedConditions.b) {
+            throw new Error("Stream ended before the experiment completed.");
+        }    
     } catch (error) {
         console.error(error);
-        document.getElementById("model-1-text").textContent = "Could not reach the backend.";
-        document.getElementById("model-2-text").textContent = "Could not reach the backend.";
+
+        for (const condition of ["a", "b"]) {
+            if (completedConditions[condition]) {
+                continue;
+            }
+
+            const elementId = condition === "a"
+                ? "model-1-text"
+                : "model-2-text";
+
+            const element = document.getElementById(elementId);
+
+            if (loadingConditions[condition]) {
+                element.textContent = "";
+            }
+
+            loadingConditions[condition] = false;
+            element.textContent += "\nError: Generation request interrupted.";
+        }
+        // If frontend abandons consumption because of a parsing or rendering error, 
+        // request cancellation of the underlying stream.
+        if (reader) {
+            try {
+                await reader.cancel();
+            } catch (cancelError) {
+                console.error(cancelError);
+            }
+        }
     } finally {
+        if (reader) {
+            reader.releaseLock();
+        }
+
         stopLoading();
         run.disabled = false;  
     }

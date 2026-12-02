@@ -2,7 +2,7 @@
 
 An AI language model experimentation project combining a browser-based frontend, a FastAPI backend, weight only quantization, and CUDA benchmarking for Qwen3-0.6B.
 
-The repository uses a uv workspace so each Python component declares its own dependencies, while one root `uv.lock` and root `.venv` provide a shared development environment. The backend currently loads the standard model through Transformers; connecting it to quant's quantized inference path remains an integration step.
+The repository uses a uv workspace so each Python component declares its own dependencies, while one root `uv.lock` and root `.venv` provide a shared development environment.
 
 ## Repository layout
 
@@ -24,7 +24,8 @@ First install uv and Python 3.14, run the following from the repository root:
 uv sync --locked --all-packages --all-groups
 ```
 
-- This installs both Python workspace components and their development dependencies into the root `.venv`. `--locked` rejects an old lockfile instead of changing it.Make sure to run this after cloning or pulling dependency changes.
+- This installs both Python workspace components and their development dependencies into the root `.venv`. 
+`--locked` rejects an old lockfile instead of changing it. Run this after cloning or pulling dependency changes.
 
 - Manual environment activation is unnecessary. If an environment from another
 checkout is active, you can `deactivate` it first. Use `uv run` to put shared environment tools, including Ninja for CUDA extension builds, on PATH.  
@@ -47,8 +48,7 @@ Run from the repository root:
 uv run --locked --all-packages --all-groups python -m uvicorn kernel_backend.api:app
 ```
 
-- The server exposes `POST /generate`; interactive API documentation is available at
-<http://127.0.0.1:8000/docs>. Example requests are in `backend/JSON_examples/`.
+- The server exposes `POST /generate` and `POST /generate/stream`; interactive API documentation is available at <http://127.0.0.1:8000/docs>. Example requests are in `backend/JSON_examples/`.
 Startup loads `Qwen/Qwen3-0.6B` and may download its tokenizer and model weights.
 Allow sufficient memory for the model. Device placement is selected automatically.
 
@@ -70,7 +70,9 @@ For additional information on frontend development, testing, and production buil
 
 ## Run tests
 
-- Run each block from the repository root.
+For detailed descriptions of all tests, please see the [testing README](documentation/TESTING.md).
+
+Run each block from the repository root.
 
 ### Frontend
 
@@ -89,58 +91,29 @@ uv run --locked --all-packages --all-groups python -m pytest -c backend/pyprojec
 
 From `backend/`, use `uv run --locked --all-packages --all-groups python -m pytest -v -ra`.
 
-- Validates schemas, generation helpers, intervention functions, and API endpoint behavior. The baseline is **41 passed**. 
-
-### Quant CPU
-
+### Quant
+#### Quant CPU
 ```bash
 (
   cd quant &&
   uv run --locked --all-packages --all-groups python -m pytest -v -ra
 )
 ```
-
-- Validates quantization, layer replacement, fidelity helpers, and benchmark
-utilities. Tests use small randomly initialized models where needed. The default
-configuration excludes GPU and real-model tests: **52 passed, 15 deselected**.
-
-### Quant GPU
-
+#### Quant GPU
 ```bash
 (
   cd quant &&
   uv run --locked --all-packages --all-groups python -m pytest -v -ra -m gpu
 )
 ```
-
-- Validates CUDA timing, streaming reads, and telemetry. It requires a CUDA capable
-NVIDIA GPU.
-- Extension builds also require a compatible CUDA toolkit/compiler and
-host C++ compiler. 
-- Ninja is included in quant's dependencies.
-- The migration baseline is **9 passed, 58 deselected**; check for skipped tests when validating a machine without CUDA.
-
-### Quant real model
-
+#### Quant real model
 ```bash
 (
   cd quant &&
   uv run --locked --all-packages --all-groups python -m pytest -v -ra -m model
 )
 ```
-
-- Validates prompt construction, quantized model surgery, preserved embedding ties,
-and generation using the real Qwen3-0.6B checkpoint. 
-- Requires a CUDA GPU and model weights, which may be downloaded. 
-- The migration baseline is **6 passed, 61 deselected**.
-
-- Record in [independent baselines] and [workspace validation] dedicated documentation
-
-## Quant experiments
-
-- See [quant's README](quant/README.md) for fidelity and performance experiment
-commands. Run scripts from `quant/` through the shared environment, for example:
-
+#### Quant experiments
 ```bash
 (
   cd quant &&
@@ -148,12 +121,11 @@ commands. Run scripts from `quant/` through the shared environment, for example:
 )
 ```
 
-*Note:* Preserve results and validation logs separately when they are needed for comparison.
-Performance experiments require controlled hardware conditions which means passing tests alone does not establish benchmark equivalence.
-
 ## Updating Python dependencies
 
 After modifying a component's pyproject.toml, update the workspace lockfile and synchronize the environment from the repository root:
 
+```bash
 uv lock
 uv sync --locked --all-packages --all-groups
+```
