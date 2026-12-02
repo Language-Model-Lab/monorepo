@@ -64,7 +64,7 @@ npm ci
 npm run dev
 ```
 
-By default, Vite serves the frontend at <http://localhost:5173>. The FastAPI backend must be started separately. The frontend sends generation requests to the backend through `POST /generate`. If Vite uses a different port, update the allowed CORS origins in the backend's `api.py` and restart the backend.
+By default, Vite serves the frontend at <http://localhost:5173>. The FastAPI backend must be started separately. The frontend sends generation requests to the backend through `POST /generate/stream`. If Vite uses a different port, update the allowed CORS origins in the backend's `api.py` and restart the backend.
 
 For additional information on frontend development, testing, and production builds, see the [frontend README](frontend/README.md).
 
