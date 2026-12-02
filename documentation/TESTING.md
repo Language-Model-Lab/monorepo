@@ -23,6 +23,31 @@ From `backend/`, use `uv run --locked --all-packages --all-groups python -m pyte
 
 - Validates schemas, generation helpers, intervention functions, streamed output, and API endpoint behavior. The expectation is **49 passed**. This suite validates API endpoints using mocked model loading and generation, but does not validate production server startup or real-model API inference.
 
+#### Manual API Testing
+
+Manual testing of the API can be carried out independently of the frontend. 
+First, start the API by running the following from the repository root:
+
+```bash
+uv run --locked --all-packages --all-groups python -m uvicorn kernel_backend.api:app
+```
+
+For quick manual tests, in a separate terminal, use the following with the desired prompt and endpoint (streamed output endpoint shown):
+
+```bash
+curl -N -X POST http://127.0.0.1:8000/generate/stream \
+    -H "Content-Type: application/json" \
+    -d '{
+        "prompt": "Explain why the Earth spins.",
+        "configuration_a": {"generation": {}},
+        "configuration_b": {"generation": {}}
+    }'
+```
+
+The `-N` flag disables curl's output buffering.
+
+Alternatively, use the interactive API documentation.
+
 ## Quant
 
 ### Quant CPU

@@ -18,7 +18,7 @@ The frontend is written in HTML, CSS, and JavaScript, and uses Vite for developm
 ## Frontend functionality
 
 - Reads and validates configuration and intervention inputs.
-- Constructs JSON requests and sends them to the backend via `POST /generate`.
+- Constructs JSON requests and sends them to the backend via `POST /generate/stream` for streamed output. For block-like output use `POST /generate`.
 - Displays generated responses, latency, and token statistics.
 - Manages interface controls, loading indicators, error messages, and the interactive tutorial.
 

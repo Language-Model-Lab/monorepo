@@ -143,7 +143,19 @@ class ClosingStreamingResponse(StreamingResponse):
 
 #Streamed output API endpoint.
 
-@app.post("/generate/stream")
+@app.post(
+    "/generate/stream",
+    summary="Stream an A/B generation experiment",
+    description=(
+        "Executes conditions A and B sequentially and returns "
+        "newline-delimited JSON (NDJSON) events. Each condition "
+        "produces text chunks followed by a success or error event "
+        "containing metrics or an error message, respectively. "
+        "Configuration errors allow the next condition to execute, "
+        "while internal runtime errors terminate the experiment."
+    ),
+    response_class=StreamingResponse,
+)
 def generate_stream(request: GenerateRequest) -> StreamingResponse:
 
     prompt = request.prompt

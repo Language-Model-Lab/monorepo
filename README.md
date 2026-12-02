@@ -48,8 +48,7 @@ Run from the repository root:
 uv run --locked --all-packages --all-groups python -m uvicorn kernel_backend.api:app
 ```
 
-- The server exposes `POST /generate`; interactive API documentation is available at
-<http://127.0.0.1:8000/docs>. Example requests are in `backend/JSON_examples/`.
+- The server exposes `POST /generate` and `POST /generate/stream`; interactive API documentation is available at <http://127.0.0.1:8000/docs>. Example requests are in `backend/JSON_examples/`.
 Startup loads `Qwen/Qwen3-0.6B` and may download its tokenizer and model weights.
 Allow sufficient memory for the model. Device placement is selected automatically.
 

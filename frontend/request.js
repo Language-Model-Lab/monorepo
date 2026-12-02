@@ -28,7 +28,7 @@ export function buildConfiguration(generation, systemPrompt, intervention) {
     };
 }
 
-// Create JSON file for submittion
+// Create JSON file for submission
 export function buildRequest(prompt, configA, configB) {
     return {
         prompt: prompt,
