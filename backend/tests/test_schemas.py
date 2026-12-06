@@ -1,11 +1,15 @@
 from kernel_backend.schemas import (
+GenerationSuccess,
+GenerationError,
 GenerationSettings,
 InterventionSettings,
 GenerateRequest,
 GenerateResponse,
 ExperimentConfiguration,
-MLPInterventionSettings,
-AttentionInterventionSettings
+MLPScalingSettings,
+AttentionScalingSettings,
+MLPNoiseSettings,
+AttentionNoiseSettings
 )
 
 import pytest
@@ -38,46 +42,64 @@ def test_invalid_top_p():
         GenerationSettings(top_p=1.01)
 
 def test_valid_MLP_intervention_settings():
-    intervention = MLPInterventionSettings(
+    intervention = MLPScalingSettings(
         type="mlp", 
         layers=[0,1,2],
         proportion=0.45,
         seed=100,
+        scale=12,
         )
 
     assert intervention.type == "mlp"
     assert intervention.layers == [0,1,2]
     assert intervention.proportion == 0.45
     assert intervention.seed == 100
+    assert intervention.scale == 12
 
 def test_invalid_MLP_intervention_type():
     with pytest.raises(ValidationError):
-        MLPInterventionSettings(
+        MLPScalingSettings(
             type="mlb", 
             layers=[0,1,2],
         )   
 
 def test_invalid_MLP_intervention_layers():
     with pytest.raises(ValidationError):
-        MLPInterventionSettings(
+        MLPScalingSettings(
             type="mlp", 
             layers=[],
         ) 
 
+def test_invalid_MLP_intervention_repeated_layers():
+    with pytest.raises(ValidationError):
+        MLPScalingSettings(
+            type="mlp", 
+            layers=[1,1,2],
+        ) 
+
+def test_invalid_MLP_noise_intervention_repeated_layers():
+    with pytest.raises(ValidationError):
+        MLPNoiseSettings(
+            type="mlp_noise", 
+            layers=[1,1,2],
+        ) 
+
 def test_valid_attention_intervention_settings():
-    intervention = AttentionInterventionSettings(
+    intervention = AttentionScalingSettings(
         type="attention", 
         layers=[0,1,2],
-        head_idxs=[0,3,6]
+        head_idxs=[0,3,6],
+        scale = 12
         )
 
     assert intervention.type == "attention"
     assert intervention.layers == [0,1,2]
     assert intervention.head_idxs == [0,3,6]
+    assert intervention.scale == 12
 
 def test_invalid_attention_intervention_type():
     with pytest.raises(ValidationError):
-        AttentionInterventionSettings(
+        AttentionScalingSettings(
             type="attentio", 
             layers=[0,1,2],
             head_idxs=[0,3,6]
@@ -85,10 +107,27 @@ def test_invalid_attention_intervention_type():
 
 def test_invalid_attention_intervention_layers():
     with pytest.raises(ValidationError):
-        AttentionInterventionSettings(
+        AttentionScalingSettings(
             type="attention", 
             layers=[],
-        )   
+            head_idxs=[0,3,6]
+        )  
+
+def test_invalid_attention_intervention_repeated_layers():
+    with pytest.raises(ValidationError):
+        AttentionScalingSettings(
+            type="attention", 
+            layers=[1,2,3,3],
+            head_idxs=[0,3,6]
+        )
+
+def test_invalid_attention_intervention_repeated_heads():
+    with pytest.raises(ValidationError):
+        AttentionScalingSettings(
+            type="attention", 
+            layers=[1,2,3],
+            head_idxs=[0,3,3,6]
+        ) 
 
 def test_valid_request():
     generation_a= GenerationSettings(
@@ -99,7 +138,7 @@ def test_valid_request():
         repetition_penalty=1.55
         )
 
-    intervention_a=MLPInterventionSettings(
+    intervention_a=MLPScalingSettings(
         type="mlp", 
         layers=[0,1,2,3],
         proportion=0.25,
@@ -114,7 +153,7 @@ def test_valid_request():
         repetition_penalty=1.3
         )
 
-    intervention_b=AttentionInterventionSettings(
+    intervention_b=AttentionScalingSettings(
         type="attention", 
         layers=[0,1,2],
         head_idxs=[0,1,2]
@@ -185,33 +224,74 @@ def test_invalid_request_no_prompt():
             ),
         )
 
-def test_valid_response():
+def test_valid_successful_response():
+    success_a = GenerationSuccess(
+        state = "success",
+        text = "result a",
+        latency_ms = 123.123,
+        num_generated_tokens = 111,
+        tokens_per_second = 321.321
+        )
+    success_b = GenerationSuccess(
+        state = "success",
+        text = "result b",
+        latency_ms = 456.456,
+        num_generated_tokens = 222,
+        tokens_per_second = 654.654
+        )
     response = GenerateResponse(
-        condition_a_text= "paodpasodsd",
-        condition_b_text= "asdkasod2ed",
-        condition_a_latency_ms= 2.32,
-        condition_b_latency_ms= 3.32,
+        condition_a = success_a,
+        condition_b = success_b,
     )
 
-    assert response.condition_a_text == "paodpasodsd"
-    assert response.condition_b_text == "asdkasod2ed"
-    assert response.condition_a_latency_ms == 2.32
-    assert response.condition_b_latency_ms == 3.32
+    assert response.condition_a.state == "success"
+    assert response.condition_b.state == "success"
+    assert response.condition_a.text == "result a"
+    assert response.condition_b.text == "result b"
+    assert response.condition_a.latency_ms == 123.123
+    assert response.condition_b.latency_ms == 456.456
+    assert response.condition_a.num_generated_tokens == 111
+    assert response.condition_b.num_generated_tokens == 222
+    assert response.condition_a.tokens_per_second == 321.321
+    assert response.condition_b.tokens_per_second == 654.654
+
+def test_error_response():
+    error_a = GenerationError(
+        state = "error",
+        error_type = "error type 1",
+        message = "error a"
+        )
+    error_b = GenerationError(
+        state = "error",
+        error_type = "error type 2",
+        message = "error b"
+        )
+    response = GenerateResponse(
+        condition_a = error_a,
+        condition_b = error_b,
+    )
+
+    assert response.condition_a.state == "error"
+    assert response.condition_b.state == "error"
+    assert response.condition_a.error_type == "error type 1"
+    assert response.condition_b.error_type == "error type 2"
+    assert response.condition_a.message == "error a"
+    assert response.condition_b.message == "error b"
 
 def test_generation_settings_extra_fields():
     with pytest.raises(ValidationError):
         GenerationSettings(
-        max_new_tokens=75, 
-        temperature=0.5, 
-        top_k=22, 
-        top_p=0.5, 
-        repetition_penalty=1.3,
-        extra_field = 22,
-        )
+            max_new_tokens=75, 
+            temperature=0.5, 
+            top_k=22, 
+            top_p=0.5, 
+            repetition_penalty=1.3,
+            extra_field = 22,
+            )
 
 def test_MLP_intervention_settings_extra_fields():
     with pytest.raises(ValidationError):
-        MLPInterventionSettings(
+        MLPScalingSettings(
             type="mlp", 
             layers=[0,1,2],
             proportion=0.45,
@@ -221,7 +301,7 @@ def test_MLP_intervention_settings_extra_fields():
 
 def test_attention_intervention_settings_extra_fields():
     with pytest.raises(ValidationError):
-        AttentionInterventionSettings(
+        AttentionScalingSettings(
             type="attention", 
             layers=[0,1,2],
             head_idxs=[0,1,2],
@@ -237,7 +317,7 @@ def test_request_extra_fields():
         repetition_penalty=1.3
         )
 
-    intervention=MLPInterventionSettings(
+    intervention=MLPScalingSettings(
         type="mlp", 
         layers=[0,1,2],
         proportion=0.45,
@@ -252,15 +332,16 @@ def test_request_extra_fields():
             extra_field=25,
             )
 
-def test_response_extra_fields():
+def test_success_response_extra_fields():
     with pytest.raises(ValidationError):
-        GenerateResponse(
-            condition_a_text= "paodpasodsd",
-            condition_b_text= "asdkasod2ed",
-            condition_a_latency_ms= 2.32,
-            condition_b_latency_ms= 3.32,
-            extra_field=23,
-        )
+        GenerationSuccess(
+            state = "success",
+            text = "result a",
+            latency_ms = 123.123,
+            num_generated_tokens = 111,
+            tokens_per_second = 321.321,
+            extra_field=23
+            )
 
 def test_MLP_intervention_discriminator():
     settings = GenerationSettings(
@@ -281,7 +362,7 @@ def test_MLP_intervention_discriminator():
     },
     )
 
-    assert isinstance(config.intervention, MLPInterventionSettings)
+    assert isinstance(config.intervention, MLPScalingSettings)
 
 def test_attention_intervention_discriminator():
     settings = GenerationSettings(
@@ -301,4 +382,48 @@ def test_attention_intervention_discriminator():
         },
     )
 
-    assert isinstance(config.intervention, AttentionInterventionSettings)
+    assert isinstance(config.intervention, AttentionScalingSettings)
+
+def test_attention_noise_intervention_discriminator():
+    settings = GenerationSettings(
+        max_new_tokens=75, 
+        temperature=0.5, 
+        top_k=22, 
+        top_p=0.5, 
+        repetition_penalty=1.3
+        )
+
+    config = ExperimentConfiguration(
+        generation=settings,
+        intervention={
+        "type": "attention_noise",
+        "layers": [0],
+        "head_idxs":[0,2,3],
+        "sigma": 2.0,
+        "seed": 22,
+        },
+    )
+
+    assert isinstance(config.intervention, AttentionNoiseSettings)
+
+def test_MLP_noise_intervention_discriminator():
+    settings = GenerationSettings(
+        max_new_tokens=75, 
+        temperature=0.5, 
+        top_k=22, 
+        top_p=0.5, 
+        repetition_penalty=1.3
+        )
+
+    config = ExperimentConfiguration(
+        generation=settings,
+        intervention={
+        "type": "mlp_noise",
+        "layers": [0,1,2],
+        "proportion": 0.25,
+        "seed": 42,
+        "sigma": 2.0,
+        },
+        )
+
+    assert isinstance(config.intervention, MLPNoiseSettings)

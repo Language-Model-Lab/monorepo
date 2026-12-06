@@ -1,0 +1,619 @@
+import { buildIntervention, buildRequest } from "./request.js";
+
+// TUTORIAL
+const fileExtension = ".png"; 
+const totalImages = 5;
+let currentStep = 1;
+
+const helpBtn = document.getElementById('helpBtn');
+const tutorialWrapper = document.getElementById('tutorialWrapper');
+const tutorialImg = document.getElementById('tutorialImg');
+const stepText = document.getElementById('stepText');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+
+// 1. Core Image Swapping Function
+function renderStep() {
+  // Dynamically points to "tutorial1.png", "tutorial2.png", etc.
+  tutorialImg.src = `img/tutorial/tutorial${currentStep}${fileExtension}`;
+  stepText.textContent = `Step ${currentStep} of ${totalImages}`;
+  
+  // Grey out arrows if at boundaries
+  prevBtn.disabled = (currentStep === 1);
+  nextBtn.disabled = (currentStep === totalImages);
+}
+
+// 2. Toggle Hidden/Unhidden Logic
+helpBtn.addEventListener('click', () => {
+  if (tutorialWrapper.style.display === 'none' || tutorialWrapper.style.display === '') {
+    currentStep = 1; // Always reset to step 1 on open
+    renderStep();
+    tutorialWrapper.style.display = 'block'; // Unhide
+  } else {
+    tutorialWrapper.style.display = 'none';  // Hide
+  }
+});
+
+// 3. Arrow Click Handlers
+prevBtn.addEventListener('click', () => {
+  if (currentStep > 1) {
+    currentStep--;
+    renderStep();
+  }
+});
+
+nextBtn.addEventListener('click', () => {
+  if (currentStep < totalImages) {
+    currentStep++;
+    renderStep();
+  }
+});
+
+// MODEL OPTION
+
+const modelReset = document.getElementById("model-reset");
+
+const form1 = document.querySelector('#input-prompt-1 .generate-form');
+const form2 = document.querySelector('#input-prompt-2 .generate-form');
+
+const max_token1 = form1.querySelector('[name="max-token1"]');
+const do_sample1 = form1.querySelector('[name="do-sample1"]');
+const temperature1 = form1.querySelector('[name="temperature1"]');
+const top_k1 = form1.querySelector('[name="top-k1"]');
+const top_p1 = form1.querySelector('[name="top-p1"]');
+const repetition_penalty1 = form1.querySelector('[name="repetition-penalty1"]');
+const enable_thinking1 = form1.querySelector('[name="enable-thinking1"]');
+
+const max_token2 = form2.querySelector('[name="max-token2"]');
+const do_sample2 = form2.querySelector('[name="do-sample2"]');
+const temperature2 = form2.querySelector('[name="temperature2"]');
+const top_k2 = form2.querySelector('[name="top-k2"]');
+const top_p2 = form2.querySelector('[name="top-p2"]');
+const repetition_penalty2 = form2.querySelector('[name="repetition-penalty2"]');
+const enable_thinking2 = form2.querySelector('[name="enable-thinking2"]');
+
+// Reset button 1 and 2 creation
+const reset1 = document.createElement('button');
+reset1.id = 'model-1-reset';
+reset1.textContent = 'Reset settings';
+reset1.addEventListener('click', function(){
+    form1.querySelector('[name="max-token1"]').value = parseInt(50);
+    form1.querySelector('[name="do-sample1"]').checked = false;
+    form1.querySelector('[name="temperature1"]').value = parseFloat(0.8);
+    form1.querySelector('[name="top-k1"]').value = parseInt(50);
+    form1.querySelector('[name="top-p1"]').value = parseFloat(0.95);
+    form1.querySelector('[name="repetition-penalty1"]').value = parseFloat(1.1);
+    form1.querySelector('[name="enable-thinking1"]').checked = false;
+
+    document.querySelector('#mlp-info-a [name="proportion"]').value = parseFloat(0.65);
+    document.querySelector('#mlp-info-a [name="seed"]').value = parseInt(42);
+
+    document.querySelectorAll('.layers1 input').forEach((i)=>{
+        i.checked = false;
+    });
+
+    document.querySelectorAll('.idxs1 input').forEach((i) => {
+        i.checked = false;
+    })
+})
+
+const reset2 = document.createElement('button');
+reset2.id = 'model-2-reset';
+reset2.textContent = 'Reset settings';
+reset2.addEventListener('click', function(){
+    form2.querySelector('[name="max-token2"]').value = parseInt(50);
+    form2.querySelector('[name="do-sample2"]').checked = false;
+    form2.querySelector('[name="temperature2"]').value = parseFloat(0.8);
+    form2.querySelector('[name="top-k2"]').value = parseInt(50);
+    form2.querySelector('[name="top-p2"]').value = parseFloat(0.95);
+    form2.querySelector('[name="repetition-penalty2"]').value = parseFloat(1.1);
+    form2.querySelector('[name="enable-thinking2"]').checked = false;
+
+    document.querySelector('#mlp-info-b [name="proportion"]').value = parseFloat(0.65);
+    document.querySelector('#mlp-info-b [name="seed"]').value = parseInt(42);
+
+    document.querySelectorAll('.layers2 input').forEach((i)=>{
+        i.checked = false;
+    });
+
+    document.querySelectorAll('.idxs2 input').forEach((i) => {
+        i.checked = false;
+    })
+})
+
+// Call single button
+modelReset.replaceChildren(reset1, reset2);
+
+// Check out of bound inputs
+max_token1.addEventListener('input', function(){
+    const val = parseInt(max_token1.value);
+    if(isNaN(val)) return;
+    if(val < 0) max_token1.value = 0;
+    if(val > 100) max_token1.value = 100;
+});
+
+temperature1.addEventListener('input', function(){
+    const val = parseFloat(temperature1.value);
+    if(isNaN(val)) return;
+    if(val < 0) temperature1.value = 0;
+    if(val > 10) temperature1.value = 10;
+});
+
+top_k1.addEventListener('input', function(){
+    const val = parseInt(top_k1.value);
+    if(isNaN(val)) return;
+    if(val < 0) top_k1.value = 0;
+    if(val > 100) top_k1.value = 100;
+});
+
+top_p1.addEventListener('input', function(){
+    const val = parseFloat(top_p1.value);
+    if(isNaN(val)) return;
+    if(val < 0) top_p1.value = 0;
+    if(val > 50) top_p1.value = 50;
+})
+
+repetition_penalty1.addEventListener('input', function(){
+    const val = parseFloat(repetition_penalty1.value);
+    if(isNaN(val)) return;
+    if(val < 0) repetition_penalty1.value = 0;
+    if(val > 1) repetition_penalty1.value = 1;
+})
+
+max_token2.addEventListener('input', function(){
+    const val = parseInt(max_token2.value);
+    if(isNaN(val)) return;
+    if(val < 0) max_token2.value = 0;
+    if(val > 100) max_token2.value = 100;
+});
+
+temperature2.addEventListener('input', function(){
+    const val = parseFloat(temperature2.value);
+    if(isNaN(val)) return;
+    if(val < 0) temperature2.value = 0;
+    if(val > 10) temperature2.value = 10;
+});
+
+top_k2.addEventListener('input', function(){
+    const val = parseInt(top_k2.value);
+    if(isNaN(val)) return;
+    if(val < 0) top_k2.value = 0;
+    if(val > 100) top_k2.value = 100;
+});
+
+top_p2.addEventListener('input', function(){
+    const val = parseFloat(top_p2.value);
+    if(isNaN(val)) return;
+    if(val < 0) top_p2.value = 0;
+    if(val > 1) top_p2.value = 1;
+})
+
+repetition_penalty2.addEventListener('input', function(){
+    const val = parseFloat(repetition_penalty2.value);
+    if(isNaN(val)) return;
+    if(val < 0) repetition_penalty2.value = 0;
+    if(val > 50) repetition_penalty2.value = 50;
+})
+
+// TOGGLE SYSTEM PROMPT
+const systemPrompt = document.getElementById('system-prompt');
+const systemPromptDisplay = document.getElementById('system-prompt-display');
+
+systemPrompt.addEventListener('click', function(){
+    if(systemPromptDisplay.style.display == 'none'){
+        systemPromptDisplay.style.display = '';
+
+    }
+    else{
+        systemPromptDisplay.style.display = 'none';
+    }
+})
+
+
+// TOGGLE INTERVENTION VISIBILITY
+const interventionToggleA = document.getElementById("intervention-toggle-a");
+const interventionVisibilityA = document.querySelector('#intervention-a .generate-form');
+interventionToggleA.addEventListener('change', function(){
+    if (interventionToggleA.checked) {
+        interventionVisibilityA.style.display = '';
+    } 
+    else {
+        interventionVisibilityA.style.display = 'none';
+    }
+})
+
+const interventionToggleB = document.getElementById("intervention-toggle-b");
+const interventionVisibilityB = document.querySelector('#intervention-b .generate-form');
+interventionToggleB.addEventListener('change', function(){
+    if (interventionToggleB.checked) {
+        interventionVisibilityB.style.display = '';
+    } 
+    else {
+        interventionVisibilityB.style.display = 'none';
+    }
+})
+
+// TOGGLE MLP AND ATTENTION DISPLAY
+const intervention_A_Display = document.getElementById("intervention-display-a");
+const attention_A_Display = document.getElementById("attention-info-a");
+const mlp_A_Display = document.getElementById("mlp-info-a");
+
+const attention_a = document.getElementById("attention-a");
+const mlp_a = document.getElementById("mlp-a");
+
+const intervention_B_Display = document.getElementById("intervention-display-b");
+const attention_B_Display = document.getElementById("attention-info-b");
+const mlp_B_Display = document.getElementById("mlp-info-b");
+
+const attention_b = document.getElementById("attention-b");
+const mlp_b = document.getElementById("mlp-b");
+
+// Hides mlpDisplay
+mlp_A_Display.style.display = 'none';
+mlp_B_Display.style.display = 'none';
+
+// Toggle
+let type_A = "attention";
+let type_B = "attention";
+
+// Pre select attention
+attention_a.style.backgroundColor = "black";
+attention_a.style.color = "#dcdad4";
+
+attention_b.style.backgroundColor = "black";
+attention_b.style.color = "#dcdad4";
+
+attention_a.addEventListener('click', function(){
+    attention_a.style.backgroundColor = "black";
+    attention_a.style.color = "#dcdad4";
+    mlp_a.style.backgroundColor = "";
+    mlp_a.style.color = "black";
+    type_A = "attention";
+    mlp_A_Display.style.display = "none";
+    attention_A_Display.style.display = "";
+})
+
+mlp_a.addEventListener('click', function(){
+    mlp_a.style.backgroundColor = "black";
+    mlp_a.style.color = "#dcdad4";
+    attention_a.style.backgroundColor = "#dcdad4";
+    attention_a.style.color = "black";
+    type_A = "mlp";
+    mlp_A_Display.style.display = "";
+    attention_A_Display.style.display = "none";
+})
+
+attention_b.addEventListener('click', function(){
+    attention_b.style.backgroundColor = "black";
+    attention_b.style.color = "#dcdad4";
+    mlp_b.style.backgroundColor = "";
+    mlp_b.style.color = "black";
+    type_B = "attention";
+    mlp_B_Display.style.display = "none";
+    attention_B_Display.style.display = "";
+})
+
+mlp_b.addEventListener('click', function(){
+    mlp_b.style.backgroundColor = "black";
+    mlp_b.style.color = "#dcdad4";
+    attention_b.style.backgroundColor = "#dcdad4";
+    attention_b.style.color = "black";
+    type_B = "mlp";
+    mlp_B_Display.style.display = "";
+    attention_B_Display.style.display = "none";
+})
+
+// RUN COMPARISON
+const run = document.getElementById("run");
+
+// Loading screen
+let loadingTimer;
+
+// Indicators for when to stop/start loading animation on each condition
+const loadingConditions = {
+    a: false,
+    b: false
+};
+
+// DISPLAY INFO FUNCTIONS
+
+// Returns the numbers of the ticked boxes in a group
+// e.g. readChecked("layers1", "layer") gives [0, 2, 4]
+function readChecked(className, prefix) {
+    const numbers = [];
+    const boxes = document.querySelectorAll("." + className + " input");
+
+    boxes.forEach(function (box) {
+        if (box.checked) {
+            numbers.push(parseInt(box.name.replace(prefix, "")));
+        }
+    });
+
+    return numbers;
+}
+
+// Returns the info for configuration 1 or 2 depending on n
+function readGeneration(form, n) {
+    return {
+        max_new_tokens: parseInt(form.querySelector(`[name="max-token${n}"]`).value),
+        do_sample: form.querySelector(`[name="do-sample${n}"]`).checked,
+        temperature: parseFloat(form.querySelector(`[name="temperature${n}"]`).value),
+        top_k: parseInt(form.querySelector(`[name="top-k${n}"]`).value),
+        top_p: parseFloat(form.querySelector(`[name="top-p${n}"]`).value),
+        repetition_penalty: parseFloat(form.querySelector(`[name="repetition-penalty${n}"]`).value),
+        enable_thinking: form.querySelector(`[name="enable-thinking${n}"]`).checked
+    };
+}
+
+// Reads one intervention box. Returns null when its toggle is off
+function readIntervention(type, layerClass, headClass, mlpId) {
+    const box = document.getElementById(mlpId);
+    return buildIntervention(
+        type,
+        readChecked(layerClass, "layer"),
+        readChecked(headClass, "head-idxs"),
+        parseFloat(box.querySelector('[name="proportion"]').value),
+        parseInt(box.querySelector('[name="seed"]').value)
+    );
+}
+
+// RUN FUNCTIONS
+function startLoading() {
+    const text1 = document.getElementById("model-1-text");
+    const text2 = document.getElementById("model-2-text");
+    let dots = 0;
+
+    loadingConditions.a = true;
+    loadingConditions.b = true;
+
+    document.body.style.cursor = "wait";   // spinning cursor
+    run.style.cursor = "wait";             // the button has its own cursor, so set it too
+    text1.textContent = text2.textContent = "Generating";
+
+    loadingTimer = setInterval(function () {
+        dots = (dots + 1) % 4;                       // 0, 1, 2, 3, 0, ...
+        const message = "Generating" + ".".repeat(dots);
+
+        if (loadingConditions.a) {
+            text1.textContent = message;
+        }
+
+        if (loadingConditions.b) {
+            text2.textContent = message;
+        }
+    }, 400);
+}
+
+function stopLoading() {
+    clearInterval(loadingTimer);           // stop the animation
+    document.body.style.cursor = "";       // back to normal
+    run.style.cursor = "";
+}
+
+run.addEventListener("click", async function(){
+    // Preparing values
+    const promptInput = document.getElementById('prompt-input');
+
+    // Is the system prompt panel showing? (it also shows Intervention A)
+    const systemOn = systemPromptDisplay.style.display !== 'none';
+
+    // ----- Model 1 (A) -----
+    const generationA = readGeneration(form1, 1);
+    let systemPromptA = null;
+    let interventionA = null;
+
+    if (systemOn) {
+        systemPromptA = document.getElementById('system-prompt1').value;
+    }
+
+    if(interventionToggleA.checked){
+        interventionA = readIntervention(type_A, "layers1", "idxs1", "mlp-info-a");
+    }
+
+    // ----- Model 2 (B) -----
+    const generationB = readGeneration(form2, 2);
+    let systemPromptB = null;
+    let interventionB = null;
+
+    if (systemOn) {
+        systemPromptB = document.getElementById('system-prompt2').value;
+    }
+
+    if (interventionToggleB.checked) {
+        interventionB = readIntervention(type_B, "layers2", "idxs2", "mlp-info-b");
+    }
+
+    // ----- Put it all together -----
+    const submit = buildRequest(
+        promptInput.value,
+        { generation: generationA, systemPrompt: systemPromptA, intervention: interventionA },
+        { generation: generationB, systemPrompt: systemPromptB, intervention: interventionB }
+    );
+    console.log(submit);
+
+    run.disabled = true; 
+
+    // Clear previous generation outputs
+    document.getElementById("model-1-text").textContent = "";
+    document.getElementById("model-2-text").textContent = "";
+
+    // Clear previous metrics
+    for (const condition of ["a", "b"]) {
+    document.getElementById(`condition-${condition}-latency`).textContent = "—";
+    document.getElementById(`condition-${condition}-tokens`).textContent = "—";
+    document.getElementById(`condition-${condition}-token-per-second`).textContent = "—";
+    }
+
+    // Object for tracking completion state.
+    // Needed to decide where to display errors if they occur.
+    const completedConditions = {
+        a: false,
+        b: false
+    };
+
+    //Loading icon
+    startLoading();
+
+    // Reader for the incoming HTTP response stream
+    let reader;
+
+    //Submit generation request and consume streamed response
+    try {
+            const response = await fetch("http://127.0.0.1:8000/generate/stream", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(submit)
+        });
+
+        if (!response.ok) {
+            // errors come back as { detail: [...] }
+            const data = await response.json();
+            console.log(data);
+            const message = "Error: " + JSON.stringify(data.detail);
+            document.getElementById("model-1-text").textContent = message;
+            document.getElementById("model-2-text").textContent = message;
+            return;
+        }
+
+        // Stream consumption logic
+        reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+            const { done, value } = await reader.read();
+
+            if (done) {
+                break;
+            }
+
+            buffer += decoder.decode(value, { stream: true });
+
+            const lines = buffer.split("\n");
+            buffer = lines.pop();
+
+            for (const line of lines) {
+                if (!line.trim()) {
+                    continue;
+                }
+                const event = JSON.parse(line);
+                if (event.type === "chunk") {
+                    const elementId = event.condition === "a"
+                        ? "model-1-text"
+                        : "model-2-text";
+                    
+                    const element = document.getElementById(elementId);
+
+                    if (loadingConditions[event.condition]) {
+                        loadingConditions[event.condition] = false;
+                        element.textContent = "";
+                    }
+
+                    element.textContent += event.text;
+                }
+                else if (event.type === "success") {
+                    // Handle edge case where generation may have ended successfully,
+                    // but with no text generated, and disable loading state manually.
+                    if (loadingConditions[event.condition]) {
+                        loadingConditions[event.condition] = false;
+
+                        const elementId = event.condition === "a"
+                            ? "model-1-text"
+                            : "model-2-text";
+
+                        document.getElementById(elementId).textContent = "";
+                    }
+
+                    // Populate metrics
+                    document.getElementById(`condition-${event.condition}-latency`).textContent =
+                        Math.round(event.latency_ms) + " ms";
+                    document.getElementById(`condition-${event.condition}-tokens`).textContent =
+                        event.num_generated_tokens;
+                    document.getElementById(`condition-${event.condition}-token-per-second`).textContent =
+                        event.tokens_per_second.toFixed(2);
+
+                    completedConditions[event.condition] = true;
+                }
+                else if (event.type === "error") {
+                    const elementId = event.condition === "a"
+                        ? "model-1-text"
+                        : "model-2-text";
+
+                    const element = document.getElementById(elementId);
+
+                    if (loadingConditions[event.condition]) {
+                        element.textContent = "";
+                    }
+
+                    loadingConditions[event.condition] = false;
+
+                    element.textContent += "\nError: " + event.message;
+
+                    // Handle the case where a runtime error in condition A
+                    // prevents condition B from running. We need to stop its
+                    // loading state manually.
+                    if (event.error_type === "runtime_error" && event.condition === "a") {
+                        loadingConditions.b = false;
+
+                        document.getElementById("model-2-text").textContent =
+                            "Generation skipped due to an error in condition A.";
+
+                        completedConditions.b = true;
+                    }
+
+                    completedConditions[event.condition] = true;
+                }
+            }
+        }
+
+        buffer += decoder.decode();
+
+        if (buffer.trim()) {
+            throw new Error("Incomplete NDJSON response.");
+        }
+
+        //handles cases where the stream terminates between two valid JSON events
+        // without sending the expected terminal events
+        if (!completedConditions.a || !completedConditions.b) {
+            throw new Error("Stream ended before the experiment completed.");
+        }    
+    } catch (error) {
+        console.error(error);
+
+        for (const condition of ["a", "b"]) {
+            if (completedConditions[condition]) {
+                continue;
+            }
+
+            const elementId = condition === "a"
+                ? "model-1-text"
+                : "model-2-text";
+
+            const element = document.getElementById(elementId);
+
+            if (loadingConditions[condition]) {
+                element.textContent = "";
+            }
+
+            loadingConditions[condition] = false;
+            element.textContent += "\nError: Generation request interrupted.";
+        }
+        // If frontend abandons consumption because of a parsing or rendering error, 
+        // request cancellation of the underlying stream.
+        if (reader) {
+            try {
+                await reader.cancel();
+            } catch (cancelError) {
+                console.error(cancelError);
+            }
+        }
+    } finally {
+        if (reader) {
+            reader.releaseLock();
+        }
+
+        stopLoading();
+        run.disabled = false;  
+    }
+})
+

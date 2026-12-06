@@ -1,0 +1,22 @@
+{
+  "name": "frontend",
+  "version": "1.0.0",
+  "description": "The browser interface for Pre Trained Fast Lab. It lets you type a prompt, set up two model configurations side by side, optionally add an intervention (attention or MLP), send everything to the backend, and compare the two generated answers.",
+  "main": "app.js",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "devDependencies": {
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "driver.js": "^1.14.0"
+  }
+}
