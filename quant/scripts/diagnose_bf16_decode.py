@@ -18,7 +18,7 @@ from quant.decode_workloads import (PINNED_REVISION, content_hash, make_workload
                                     workload_tensors)
 from quant.loading import load_int8_model
 from quant.precision import ieee_fp32_matmul
-from quant.provenance import source_identity, workspace_root
+from quant.provenance import source_identity
 
 
 def historical_workload(model, tokenizer, dtype, revision, tokens, path, historical_dir):
@@ -55,19 +55,20 @@ def main():
     parser.add_argument("--revision", default=PINNED_REVISION)
     parser.add_argument("--tokens", type=int, default=64)
     parser.add_argument("--expect-aggregate")
-    parser.add_argument("--historical-dir", type=Path,
-                        default=None)
+    parser.add_argument("--historical-dir", type=Path, required=True,
+                        help="directory containing historical independent_<dtype>.json artifacts")
     args = parser.parse_args()
-    if args.historical_dir is None:
-        root = workspace_root()
-        if root is None:
-            parser.error("--historical-dir is required outside a workspace checkout")
-        args.historical_dir = root / "documentation/artifacts/2026-11-11-kernel-v1/decode"
     result = {"source_start": source_identity(), "configurations": [], "completed": False,
               "args": vars(args), "accepted": False}
     try:
         if args.expect_aggregate and result["source_start"]["aggregate_sha256"] != args.expect_aggregate:
             raise ValueError("unexpected source aggregate")
+        if not args.historical_dir.is_dir():
+            raise FileNotFoundError(f"historical artifact directory not found: {args.historical_dir}")
+        saved_bf16 = args.out_dir / "workload_extended_bfloat16_64.json"
+        historical_bf16 = args.historical_dir / "independent_bfloat16.json"
+        if not (saved_bf16.is_file() or historical_bf16.is_file()):
+            raise FileNotFoundError(f"missing BF16 historical artifact: {historical_bf16}")
         result["environment"] = environment()
         configurations = [("bf16_sdpa_1", "bfloat16", "sdpa", None),
                           ("bf16_sdpa_2", "bfloat16", "sdpa", None),

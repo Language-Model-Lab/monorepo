@@ -61,7 +61,10 @@ def test_matrix_holds_bf16_tokens_fixed_for_fp16_control(monkeypatch, tmp_path):
     spec = importlib.util.spec_from_file_location("diagnose_bf16_decode", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    monkeypatch.setattr("sys.argv", [str(path), "--out-dir", str(tmp_path)])
+    hist = tmp_path / "hist"
+    hist.mkdir()
+    (hist / "independent_bfloat16.json").write_text("{}")
+    monkeypatch.setattr("sys.argv", [str(path), "--out-dir", str(tmp_path), "--historical-dir", str(hist)])
     monkeypatch.setattr(module, "source_identity", lambda: {"aggregate_sha256": "test"})
     monkeypatch.setattr(module, "environment", lambda: {})
     monkeypatch.setattr(module, "load_int8_model", lambda dtype, **k: (SimpleNamespace(dtype=dtype), None))

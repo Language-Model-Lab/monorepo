@@ -4,9 +4,34 @@ from contextlib import contextmanager
 from types import MappingProxyType
 
 import torch
-from transformers import StaticCache
+from transformers import AttentionInterface, AttentionMaskInterface, StaticCache
+from transformers.integrations.sdpa_attention import sdpa_attention_forward
+from transformers.masking_utils import sdpa_mask
 
+from quant.attention import gqa_decode_attention
 from quant.quantized_linear import QuantizedLinear
+
+
+_STATIC_ATTENTION = "quant_static_gqa"
+
+
+def _static_attention(module, query, key, value, attention_mask, dropout=0.0, scaling=None,
+                      *, quant_static_cache=None, **kwargs):
+    if quant_static_cache is not None and query.shape[2] == 1:
+        layer = quant_static_cache.layers[module.layer_idx]
+        if key is not layer.keys or value is not layer.values or attention_mask is not None:
+            raise RuntimeError("static attention requires its session's unmasked cache tensors")
+        if query.dtype in (torch.float16, torch.bfloat16):
+            return gqa_decode_attention(query, key, value, layer.cumulative_length, scaling), None
+        attention_mask = torch.arange(key.shape[2], device=key.device) < layer.cumulative_length
+        attention_mask = attention_mask.view(1, 1, 1, -1)
+    return sdpa_attention_forward(
+        module, query, key, value, attention_mask, dropout=dropout, scaling=scaling, **kwargs
+    )
+
+
+AttentionInterface.register(_STATIC_ATTENTION, _static_attention)
+AttentionMaskInterface.register(_STATIC_ATTENTION, sdpa_mask)
 
 
 class AblationMasks:
@@ -70,13 +95,15 @@ class StaticDecode:
     Use `prefill` before each sequence. Apply changed ablations before prefill so
     the cache is built under the new intervention. Returned graph logits share
     storage with subsequent replays; clone them when retaining multiple steps.
+    The model uses a named attention implementation that delegates regular
+    forwards to SDPA. Each session passes its own cache only for its forwards.
     """
 
     @torch.inference_mode()
     def __init__(self, model, capacity, *, masks=None, capture=False):
         if model.device.type != "cuda" or model.training or model.config.model_type != "qwen3":
             raise ValueError("static decode requires an eval-mode CUDA Qwen3 model")
-        if model.config._attn_implementation != "sdpa" or any(
+        if model.config._attn_implementation not in ("sdpa", _STATIC_ATTENTION) or any(
                 kind != "full_attention" for kind in model.config.layer_types):
             raise ValueError("static decode requires Qwen3 full attention with SDPA")
         if capacity < 2 or (masks is not None and masks.model is not model):
@@ -93,6 +120,8 @@ class StaticDecode:
         self.graph = None
         self._module_hooks = tuple((m._forward_hooks, m._forward_pre_hooks) for m in model.modules())
         self._backends = tuple((m, m.backend) for m in model.modules() if isinstance(m, QuantizedLinear))
+        if model.config._attn_implementation == "sdpa":
+            model.set_attn_implementation(_STATIC_ATTENTION)
         if capture:
             self._capture()
 
@@ -104,10 +133,14 @@ class StaticDecode:
         if any(forward or pre for forward, pre in self._module_hooks):
             raise RuntimeError("use eager decode for external forward hooks")
 
+    def _check_attention(self):
+        if self.model.config._attn_implementation != _STATIC_ATTENTION:
+            raise RuntimeError("static decode requires its configured attention implementation")
+
     def _forward(self, ids, positions):
-        visible = self.key_positions.view(1, 1, 1, -1) <= positions[:, None, :, None]
-        return self.model(input_ids=ids, position_ids=positions, attention_mask={"full_attention": visible},
-                          past_key_values=self.cache, use_cache=True, logits_to_keep=1).logits
+        return self.model(input_ids=ids, position_ids=positions, attention_mask={"full_attention": None},
+                          past_key_values=self.cache, use_cache=True, logits_to_keep=1,
+                          quant_static_cache=self.cache).logits
 
     def _step(self):
         logits = self._forward(self.token, self.position)
@@ -124,6 +157,7 @@ class StaticDecode:
 
     def _capture(self):
         self._check_hooks()
+        self._check_attention()
         with torch.cuda.device(self.model.device):
             side = torch.cuda.Stream(device=self.model.device)
             side.wait_stream(self.stream)
@@ -142,6 +176,7 @@ class StaticDecode:
     @torch.inference_mode()
     def prefill(self, ids):
         self._check_stream()
+        self._check_attention()
         if self.graph is not None:
             self._check_hooks()
             if any(layer.backend != backend for layer, backend in self._backends):
@@ -166,6 +201,7 @@ class StaticDecode:
             raise ValueError("expected one int64 token on the model device")
         self.token.copy_(token.reshape(1, 1))
         if self.graph is None:
+            self._check_attention()
             with self._masked():
                 result = self._step()
         else:

@@ -24,9 +24,39 @@ from quant.prefill import fp16_prefill_scratch
 from quant.provenance import source_identity
 
 
-CASES = tuple((candidate, mode, False) for candidate in ("fp16", "cuda_v1")
-              for mode in ("dynamic", "static", "graph")) + (("cuda_v1", "graph", True),)
+CASES = (
+    ("fp16", "dynamic", False),
+    ("fp16", "static", False),
+    ("fp16", "graph", False),
+    ("cuda_v1", "dynamic", False),
+    ("cuda_v1", "dynamic", True),
+    ("cuda_v1", "static", False),
+    ("cuda_v1", "graph", False),
+    ("cuda_v1", "graph", True),
+)
 TIMING_FIELDS = ("prefill_ms", "decode_ms", "decode_tok_s", "prefill_event_ms", "decode_event_ms")
+
+
+def summarize_telemetry(rows):
+    """Report block/pooled power-cap, thermal, clock, and exclusion sensitivity statistics."""
+    accepted = [r for r in rows if r["accepted"]]
+    cpu_vals = [r["stability"]["cpu_mhz_median"] for r in accepted if r["stability"].get("cpu_mhz_median") is not None]
+    sm_vals = [r["stability"]["sm_median_mhz"] for r in accepted if r["stability"].get("sm_median_mhz") is not None]
+    mem_spreads = [r["stability"]["mem_spread"] for r in accepted if r["stability"].get("mem_spread") is not None]
+    capped = [r for r in accepted if r["stability"].get("power_capped")]
+    unflagged = [r for r in accepted if not r["stability"].get("power_capped")]
+    return {
+        "n_accepted": len(accepted),
+        "n_power_capped": len(capped),
+        "n_thermal_slowdown": sum(1 for r in accepted if r["stability"].get("thermal_slowdown")),
+        "mem_spread_max": max(mem_spreads) if mem_spreads else None,
+        "sm_mhz_range": [min(sm_vals), max(sm_vals)] if sm_vals else None,
+        "cpu_mhz_median_range": [min(cpu_vals), max(cpu_vals)] if cpu_vals else None,
+        "all_decode_tok_s_median": statistics.median([r["decode_tok_s"] for r in accepted]) if accepted else None,
+        "unflagged_decode_tok_s_median": statistics.median([r["decode_tok_s"] for r in unflagged]) if unflagged else None,
+        "all_prefill_ms_median": statistics.median([r["prefill_ms"] for r in accepted]) if accepted else None,
+        "unflagged_prefill_ms_median": statistics.median([r["prefill_ms"] for r in unflagged]) if unflagged else None,
+    }
 
 
 def report_payload(value):
@@ -124,27 +154,26 @@ def worker(args, report):
             reference = execute(model, prompt, tokens, None, collect=True)
             actual = execute(model, prompt, tokens, session, collect=True, scratch=scratch)
             record["quality"]["mode_vs_dynamic"] = quality(actual, reference)
+            del reference
             if mode == "graph":
                 eager = StaticDecode(model, capacity, masks=masks)
                 expected = execute(model, prompt, tokens, eager, collect=True, scratch=scratch)
                 record["quality"]["graph_vs_static_eager"] = quality(actual, expected, min_top1=1, max_rel_l2=1e-3)
-                del eager
+                del eager, expected
             if scratch:
                 fallback = execute(model, prompt, tokens, session, collect=True)
                 record["quality"]["scratch_vs_reference_prefill"] = quality(actual, fallback)
-                eager = StaticDecode(model, capacity)
-                eager.prefill(prompt)
-                with fp16_prefill_scratch(model):
-                    session.prefill(prompt)
-                record["quality"]["scratch_prefill_cache"] = cache_quality(session.cache, eager.cache, length)
-                del eager
+                del fallback
+                if session is not None:
+                    eager = StaticDecode(model, capacity)
+                    eager.prefill(prompt)
+                    with fp16_prefill_scratch(model):
+                        session.prefill(prompt)
+                    record["quality"]["scratch_prefill_cache"] = cache_quality(session.cache, eager.cache, length)
+                    del eager
             if not all(check["passed"] for check in record["quality"].values()):
                 raise ValueError(f"{candidate}/{mode} failed numerical preflight at {length} tokens")
-            del reference, actual
-            if mode == "graph":
-                del expected
-            if scratch:
-                del fallback
+            del actual
             for _ in range(args.warmups):
                 execute(model, prompt, tokens, session, scratch=scratch)
             accepted = []
@@ -168,6 +197,7 @@ def worker(args, report):
                 values = [r[key] for r in accepted]
                 record["summary"][key] = statistics.median(values)
                 record["summary"][key + "_range"] = [min(values), max(values)]
+            record["telemetry_summary"] = summarize_telemetry([r for r in report["measurements"] if r["context"] == length])
             del session, masks
         if matmul_policy() != policy:
             raise RuntimeError("numerical policy changed during measurement")
@@ -195,6 +225,8 @@ def main():
             worker(args, report)
         else:
             report["workers"] = []
+            report["telemetry_by_block"] = []
+            pooled_rows = {}
             read_workload(args.workload_file)
             atomic_json(path, report)
             identity = None
@@ -214,6 +246,19 @@ def main():
                     if identity is not None and current != identity:
                         raise RuntimeError("worker workload, precision policy, or environment changed")
                     identity = current
+                    for ctx_key, ctx_data in result["contexts"].items():
+                        block_rows = [r for r in result["measurements"] if str(r["context"]) == ctx_key]
+                        report["telemetry_by_block"].append({
+                            "block": block,
+                            "case": result["case"],
+                            "context": int(ctx_key),
+                            **summarize_telemetry(block_rows),
+                        })
+                        pooled_rows.setdefault((tuple(result["case"]), int(ctx_key)), []).extend(block_rows)
+            report["power_cap_sensitivity"] = [
+                {"case": list(case), "context": ctx, **summarize_telemetry(rows)}
+                for (case, ctx), rows in sorted(pooled_rows.items())
+            ]
         if source_identity() != report["source"]:
             raise RuntimeError("source changed during measurement")
         report["valid"] = True

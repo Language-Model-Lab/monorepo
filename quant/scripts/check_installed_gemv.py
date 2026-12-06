@@ -1,4 +1,4 @@
-"""Isolated installed-wheel check of the GEMV kernels (K-PLAN-002 stage 4).
+"""Isolated installed-wheel check of the GEMV and GQA decode kernels.
 
 Copy this file next to an environment that has the quant wheel installed, outside the checkout, and run it
 with that environment's `python -I` and a fresh TORCH_EXTENSIONS_DIR. It checks that:
@@ -6,7 +6,8 @@ with that environment's `python -I` and a fresh TORCH_EXTENSIONS_DIR. It checks 
   - no sys.path entry and no loaded module lies under --forbid (the checkout);
   - the extension cache started empty, so the kernels were compiled from the installed sources;
   - the installation has no workspace source identity (it is identified by the wheel's sha256);
-  - both kernels match their FP32 references in FP16 and BF16, with and without bias.
+  - GEMV matches its FP32 references in FP16 and BF16, with and without bias;
+  - GQA matches SDPA in both dtypes and observes changes to the live length on graph replay.
 Writes a JSON report to --out and exits non-zero if any check fails.
 """
 
@@ -63,6 +64,7 @@ def main() -> int:
     import quant
     import quant.ext
     from quant import gemv
+    from quant.attention import gqa_decode_attention
     from quant.quantized_linear import QuantizedLinear
     from quant.precision import ieee_fp32_matmul
     from quant.provenance import workspace_root
@@ -118,6 +120,26 @@ def main() -> int:
             expected = operation(x.view(1, 33), layer.qweight, layer.scales, layer.bias.float())
             cases.append({"kernel": backend + " module dispatch", "passed": torch.equal(layer(x).view_as(expected), expected)})
 
+        for dtype_name, limit in REL_L2.items():
+            dtype = getattr(torch, dtype_name)
+            q = torch.randn(1, 16, 1, 128, device="cuda", dtype=dtype)
+            key = torch.randn(1, 8, 97, 128, device="cuda", dtype=dtype)
+            value = torch.randn_like(key)
+            length = torch.tensor(1, device="cuda", dtype=torch.long)
+            gqa_decode_attention(q, key, value, length)
+            graph = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(graph):
+                output = gqa_decode_attention(q, key, value, length)
+            for visible in (1, 33, 97):
+                length.fill_(visible)
+                graph.replay()
+                expected = F.scaled_dot_product_attention(
+                    q.float(), key[:, :, :visible].float(), value[:, :, :visible].float(), enable_gqa=True
+                ).transpose(1, 2)
+                err = rel_l2(output, expected)
+                cases.append({"kernel": "gqa_decode_attention", "dtype": dtype_name, "live_len": visible,
+                              "rel_l2": err, "passed": math.isfinite(err) and err < limit})
+
     modules_from_checkout = sorted(
         name for name, module in list(sys.modules.items())
         if (f := getattr(module, "__file__", None)) and _under(f, forbid)
@@ -127,6 +149,7 @@ def main() -> int:
         "quant_installed_in_environment": package.is_relative_to(prefix) and not _under(package, forbid),
         "csrc_inside_installed_package": csrc.is_relative_to(package),
         "compiled_sources_from_installation": bool(compiled) and all(Path(s).is_relative_to(csrc) for s in compiled),
+        "compiled_gemv_and_gqa": {Path(s).name for s in compiled} == {"gemv.cu", "gqa_decode.cu"},
         "extension_cache_started_empty": cache_was_empty,
         "no_sys_path_entry_in_checkout": not path_entries_in_checkout,
         "no_module_loaded_from_checkout": not modules_from_checkout,

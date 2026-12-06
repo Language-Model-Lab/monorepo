@@ -28,3 +28,7 @@ def bandwidth_ext():
 
 def gemv_ext():
     return load_extension("quant_gemv", ("gemv.cu",))
+
+
+def gqa_decode_ext():
+    return load_extension("quant_gqa_decode", ("gqa_decode.cu",))

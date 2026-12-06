@@ -23,7 +23,7 @@ from quant.bench.report import write_json
 from quant.bench.telemetry import environment
 from quant.data import chat_inputs, load_prompts
 from quant.decode_validation import COMPARISONS, GATES, report_exit_code, run_decode_validation
-from quant.decode_workloads import PINNED_REVISION, load_or_create_workload, workload_tensors
+from quant.decode_workloads import PINNED_REVISION, load_or_create_workload, read_workload_header, workload_tensors
 from quant.fidelity import generate_side_by_side
 from quant.loading import MODEL_ID, load_int8_model
 from quant.precision import ieee_fp32_matmul
@@ -108,26 +108,61 @@ def _markdown(result: dict) -> str:
     return "\n\n".join(lines) + "\n"
 
 
+def resolve_replay_args(args):
+    """Infer workload metadata on replay and fail early if explicit flags disagree."""
+    header = None
+    if args.workload_file is not None:
+        header = read_workload_header(args.workload_file)
+        for field in ("dtype", "revision", "tokens", "prompt_set"):
+            explicit = getattr(args, field)
+            if explicit is not None and explicit != header[field]:
+                raise ValueError(f"conflicting --{field.replace('_', '-')}: {explicit!r} != workload {header[field]!r}")
+            setattr(args, field, header[field])
+    else:
+        if args.dtype is None:
+            args.dtype = "float16"
+        if args.revision is None:
+            args.revision = PINNED_REVISION
+        if args.tokens is None:
+            args.tokens = 16
+        if args.prompt_set is None:
+            args.prompt_set = "packaged"
+    if args.tokens < 2:
+        raise ValueError("--tokens must be at least 2 so that decode steps run")
+    return header
+
+
+def _output_stem(args) -> Path:
+    suffix = "_v1" if args.backend == "cuda_v1" else ""
+    if args.prompt_set == "extended":
+        suffix += "_extended"
+    return args.out_dir / f"cuda_decode_validation_{args.dtype or 'float16'}{suffix}"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dtype", choices=DTYPES, default="float16")
-    parser.add_argument("--revision", default=PINNED_REVISION, help="checkpoint commit to load; record it for evidence")
-    parser.add_argument("--tokens", type=int, default=16)
+    parser.add_argument("--dtype", choices=DTYPES, default=None)
+    parser.add_argument("--revision", default=None, help="checkpoint commit to load; record it for evidence")
+    parser.add_argument("--tokens", type=int, default=None)
     parser.add_argument("--backend", choices=["cuda", "cuda_v1"], default="cuda")
-    parser.add_argument("--prompt-set", choices=["packaged", "extended"], default="packaged")
+    parser.add_argument("--prompt-set", choices=["packaged", "extended"], default=None)
     parser.add_argument("--workload-file", type=Path, default=None)
     parser.add_argument("--smoke-tokens", type=int, default=32)
     parser.add_argument("--expect-aggregate", default=None, help="frozen source aggregate the run must match")
     parser.add_argument("--out-dir", type=Path, default=RESULTS)
     args = parser.parse_args()
-    if args.tokens < 2:
-        parser.error("--tokens must be at least 2 so that decode steps run")
-    suffix = "_v1" if args.backend == "cuda_v1" else ""
-    if args.prompt_set != "packaged":
-        suffix += "_extended"
-    stem = args.out_dir / f"cuda_decode_validation_{args.dtype}{suffix}"
+    fallback_stem = _output_stem(args)
     try:
-        return validate(args, stem)
+        header = resolve_replay_args(args)
+        stem = _output_stem(args)
+    except (Exception, KeyboardInterrupt) as exc:
+        reason = f"{type(exc).__name__}: {exc}"
+        write_json(fallback_stem.with_suffix(".json"), {"passed": False, "completed": False, "reason": reason})
+        fallback_stem.with_suffix(".md").write_text(f"# Incomplete CUDA decode validation\n\n{reason}\n")
+        print(reason, file=sys.stderr)
+        return 2
+    try:
+        return validate(args, stem, header=header)
     except (Exception, KeyboardInterrupt) as exc:
         reason = f"{type(exc).__name__}: {exc}"
         write_json(stem.with_suffix(".json"), {"passed": False, "completed": False, "reason": reason})
@@ -136,10 +171,8 @@ def main() -> int:
         return 2
 
 
-def validate(args, stem):
+def validate(args, stem, *, header=None):
     dtype = DTYPES[args.dtype]
-    if args.workload_file is not None and not args.workload_file.is_file():
-        raise FileNotFoundError(f"replay workload not found: {args.workload_file}")
 
     source_start = source_identity()
     if source_start is None:

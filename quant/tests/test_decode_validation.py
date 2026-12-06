@@ -283,3 +283,61 @@ def test_repeated_runs_leave_no_state_behind(pair):
     assert first["prompts"][0]["coverage"] == second["prompts"][0]["coverage"]
     assert quant.gemv.int8_gemv is original
     assert _hook_count(reference) == 0 and _hook_count(cuda_model) == 0
+
+
+def test_replay_validators_infer_and_fail_before_loading(monkeypatch, tmp_path):
+    import importlib.util
+    import json
+    from pathlib import Path
+    from quant.decode_workloads import content_hash
+
+    def load_script(name):
+        path = Path(__file__).resolve().parents[1] / "scripts" / f"{name}.py"
+        spec = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    val = load_script("validate_cuda_decode")
+    payload = {
+        "schema_version": 1,
+        "model_id": "Qwen/Qwen3-0.6B",
+        "revision": "rev-pinned",
+        "dtype": "float16",
+        "tokens": 64,
+        "prompt_set": "extended",
+        "chat": {"enable_thinking": False, "add_generation_prompt": True},
+        "prompts": [],
+    }
+    payload["sha256"] = content_hash(payload)
+    wf = tmp_path / "workload.json"
+    wf.write_text(json.dumps(payload))
+
+    args = type("Args", (), {
+        "workload_file": wf, "dtype": None, "revision": None, "tokens": None, "prompt_set": None,
+        "backend": "cuda_v1", "out_dir": tmp_path,
+    })()
+    val.resolve_replay_args(args)
+    assert (args.dtype, args.revision, args.tokens, args.prompt_set) == ("float16", "rev-pinned", 64, "extended")
+
+    # Conflicting explicit flag must fail before any model load.
+    monkeypatch.setattr(val, "load_int8_model", lambda *a, **kw: pytest.fail("must not load model"))
+    monkeypatch.setattr("sys.argv", [
+        "validate_cuda_decode", "--workload-file", str(wf), "--tokens", "16", "--out-dir", str(tmp_path),
+    ])
+    assert val.main() == 2
+    err_report = json.loads((tmp_path / "cuda_decode_validation_float16.json").read_text())
+    assert err_report["passed"] is False and err_report["completed"] is False
+    assert "conflicting --tokens" in err_report["reason"]
+
+    # BF16 diagnostic scripts must reject missing private inputs before model load.
+    for script_name, extra in (
+        ("diagnose_bf16_decode", ["--historical-dir", str(tmp_path / "missing_dir")]),
+        ("trace_bf16_attention", ["--workload-file", str(tmp_path / "missing.json")]),
+        ("probe_bf16_keys", ["--workload-file", str(tmp_path / "missing.json"), "--out", str(tmp_path / "out.json")]),
+    ):
+        mod = load_script(script_name)
+        monkeypatch.setattr(mod, "load_int8_model", lambda *a, **kw: pytest.fail("must not load model"))
+        base = ["prog", "--out-dir", str(tmp_path)] if script_name != "probe_bf16_keys" else ["prog"]
+        monkeypatch.setattr("sys.argv", [*base, *extra])
+        assert mod.main() == 2

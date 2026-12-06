@@ -158,8 +158,13 @@ def stability(samples: list[Sample]) -> dict:
 
 
 def is_stable(stab: dict, threshold: float = 0.05) -> bool:
-    """Plan section 6.2: reject runs whose SM clock varies beyond the threshold."""
-    return stab.get("n_samples", 0) > 0 and stab["sm_spread"] <= threshold
+    """Screen SM/memory clock instability and thermal throttling; power-cap is reported separately."""
+    return (
+        stab.get("n_samples", 0) > 0
+        and stab["sm_spread"] <= threshold
+        and stab.get("mem_spread", 0.0) <= threshold
+        and not stab.get("thermal_slowdown", False)
+    )
 
 
 def clock_lock_check(samples: list[Sample], requested_mhz: float | None) -> dict:

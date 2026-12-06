@@ -12,27 +12,22 @@ from quant.bench.telemetry import environment
 from quant.bf16_attention_trace import capture_run, compare_traces
 from quant.cached_fidelity import atomic_json
 from quant.decode_validation import GATES, run_decode_validation
-from quant.decode_workloads import PINNED_REVISION, validate_workload, workload_tensors
+from quant.decode_workloads import PINNED_REVISION, read_workload_header, validate_workload, workload_tensors
 from quant.loading import MODEL_ID, load_int8_model
 from quant.precision import ieee_fp32_matmul, matmul_policy
-from quant.provenance import source_identity, workspace_root
+from quant.provenance import source_identity
 from quant.surgery import set_backend_
 
-DEFAULT_WORKLOAD = Path("documentation/artifacts/2026-11-24-k-plan-003/diagnosis/") / "workload_extended_bfloat16_64.json"
+STRESS_ROWS = {"stress_notes": (0, 12, 50), "stress_memory": (14,)}
 
 
 @torch.no_grad()
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--workload-file", type=Path, default=None)
+    parser.add_argument("--workload-file", type=Path, required=True)
     parser.add_argument("--expect-aggregate")
     args = parser.parse_args()
-    if args.workload_file is None:
-        root = workspace_root()
-        if root is None:
-            parser.error("--workload-file is required outside a workspace checkout")
-        args.workload_file = root / DEFAULT_WORKLOAD
     path = args.out_dir / "bf16_attention_trace.json"
     source = source_identity()
     report = {"source_start": source, "completed": False, "accepted": False, "model": MODEL_ID,
@@ -40,11 +35,13 @@ def main():
     try:
         if not source or (args.expect_aggregate and source["aggregate_sha256"] != args.expect_aggregate):
             raise ValueError("source does not match the requested aggregate")
+        raw_workload = read_workload_header(
+            args.workload_file, expected={"revision": PINNED_REVISION, "dtype": "bfloat16", "tokens": 64}
+        )
         atomic_json(path, report)
         report["environment"] = environment()
         model, tokenizer = load_int8_model(torch.bfloat16, revision=PINNED_REVISION, attn_implementation="sdpa")
-        workload = validate_workload(json.loads(args.workload_file.read_text()), tokenizer, "bfloat16",
-                                     PINNED_REVISION, 64)
+        workload = validate_workload(raw_workload, tokenizer, "bfloat16", PINNED_REVISION, 64)
         report["workload_sha256"] = workload["sha256"]
         prompts, continuations = workload_tensors(workload)
         indices = {entry["id"]: i for i, entry in enumerate(workload["prompts"])}

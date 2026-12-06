@@ -59,7 +59,14 @@ def test_stability_rejects_large_clock_spread():
 def test_stability_flags_power_and_thermal_reasons():
     stab = stability(_samples([2000, 2000], reasons=REASON_SW_POWER_CAP))
     assert stab["power_capped"] and not stab["thermal_slowdown"]
-    assert stability(_samples([2000], reasons=REASON_SW_THERMAL))["thermal_slowdown"]
+    assert is_stable(stab)
+    thermal = stability(_samples([2000], reasons=REASON_SW_THERMAL))
+    assert thermal["thermal_slowdown"] and not is_stable(thermal)
+    mem_unstable = [
+        Sample(0.0, 2000, 7825, 50, 30.0, 0),
+        Sample(0.1, 2000, 5000, 50, 30.0, 0),
+    ]
+    assert not is_stable(stability(mem_unstable), threshold=0.05)
 
 
 def test_window_inside_and_padded():

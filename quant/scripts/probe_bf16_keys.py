@@ -9,7 +9,7 @@ import torch
 from quant.cached_fidelity import atomic_json
 from quant.decode import cached_decode_logits, full_prefix_logits
 from quant.decode_validation import compare_rows, summarize_rows
-from quant.decode_workloads import PINNED_REVISION, validate_workload, workload_tensors
+from quant.decode_workloads import PINNED_REVISION, read_workload_header, validate_workload, workload_tensors
 from quant.loading import load_int8_model
 from quant.precision import ieee_fp32_matmul
 from quant.provenance import source_identity
@@ -53,9 +53,11 @@ def main():
     args = parser.parse_args()
     report = {"completed": False, "source": source_identity(), "cases": {}}
     try:
+        raw_workload = read_workload_header(
+            args.workload_file, expected={"revision": PINNED_REVISION, "dtype": "bfloat16", "tokens": 64}
+        )
         model, tokenizer = load_int8_model(torch.bfloat16, revision=PINNED_REVISION)
-        workload = validate_workload(json.loads(args.workload_file.read_text()), tokenizer, "bfloat16",
-                                     PINNED_REVISION, 64)
+        workload = validate_workload(raw_workload, tokenizer, "bfloat16", PINNED_REVISION, 64)
         report["workload_sha256"] = workload["sha256"]
         prompts, continuations = workload_tensors(workload)
         with ieee_fp32_matmul() as policy:

@@ -76,3 +76,17 @@ def test_missing_replay_is_not_created(tmp_path):
     with pytest.raises(FileNotFoundError):
         workloads.load_or_create_workload(path, None, None, "float16", "revision", 4, replay=True)
     assert not path.exists()
+
+
+def test_read_workload_header_checks_hash_and_expected(frozen, tmp_path):
+    import json
+
+    path = tmp_path / "w.json"
+    path.write_text(json.dumps(frozen))
+    assert workloads.read_workload_header(path, expected={"dtype": "float16", "tokens": 4}) == frozen
+    with pytest.raises(ValueError, match="incompatible workload tokens"):
+        workloads.read_workload_header(path, expected={"tokens": 16})
+    tampered = {**frozen, "sha256": "0" * 64}
+    path.write_text(json.dumps(tampered))
+    with pytest.raises(ValueError, match="invalid workload hash"):
+        workloads.read_workload_header(path)

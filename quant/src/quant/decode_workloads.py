@@ -39,6 +39,34 @@ def make_workload(model, tokenizer, dtype, revision, tokens=64, prompt_set="exte
     return {**result, "sha256": content_hash(result)}
 
 
+def read_workload_header(path, *, expected: dict | None = None):
+    """Read and integrity-check a saved workload before loading a model or tokenizer."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"replay workload not found: {path}")
+    workload = json.loads(path.read_text())
+    required = {
+        "schema_version": 1,
+        "model_id": MODEL_ID,
+        "chat": {"enable_thinking": False, "add_generation_prompt": True},
+    }
+    for key, value in required.items():
+        if workload.get(key) != value:
+            raise ValueError(f"incompatible workload {key}")
+    dtype = workload.get("dtype")
+    prompt_set = workload.get("prompt_set")
+    tokens = workload.get("tokens")
+    if dtype not in DTYPES or prompt_set not in ("packaged", "extended") or type(tokens) is not int or tokens < 2:
+        raise ValueError("invalid workload header metadata")
+    if workload.get("sha256") != content_hash({k: v for k, v in workload.items() if k != "sha256"}):
+        raise ValueError("invalid workload hash")
+    if expected is not None:
+        for key, value in expected.items():
+            if value is not None and workload.get(key) != value:
+                raise ValueError(f"incompatible workload {key}: got {workload.get(key)!r}, expected {value!r}")
+    return workload
+
+
 def validate_workload(workload, tokenizer, dtype, revision, tokens, prompt_set="extended"):
     expected = {"schema_version": 1, "model_id": MODEL_ID, "revision": revision, "dtype": dtype,
                 "tokens": tokens, "prompt_set": prompt_set,
