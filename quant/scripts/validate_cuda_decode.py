@@ -23,7 +23,7 @@ from quant.bench.report import write_json
 from quant.bench.telemetry import environment
 from quant.data import chat_inputs, load_prompts
 from quant.decode_validation import COMPARISONS, GATES, report_exit_code, run_decode_validation
-from quant.decode_workloads import load_or_create_workload, workload_tensors
+from quant.decode_workloads import PINNED_REVISION, load_or_create_workload, workload_tensors
 from quant.fidelity import generate_side_by_side
 from quant.loading import MODEL_ID, load_int8_model
 from quant.precision import ieee_fp32_matmul
@@ -111,7 +111,7 @@ def _markdown(result: dict) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--dtype", choices=DTYPES, default="float16")
-    parser.add_argument("--revision", default=None, help="checkpoint commit to load; record it for evidence")
+    parser.add_argument("--revision", default=PINNED_REVISION, help="checkpoint commit to load; record it for evidence")
     parser.add_argument("--tokens", type=int, default=16)
     parser.add_argument("--backend", choices=["cuda", "cuda_v1"], default="cuda")
     parser.add_argument("--prompt-set", choices=["packaged", "extended"], default="packaged")
@@ -122,13 +122,30 @@ def main() -> int:
     args = parser.parse_args()
     if args.tokens < 2:
         parser.error("--tokens must be at least 2 so that decode steps run")
+    suffix = "_v1" if args.backend == "cuda_v1" else ""
+    if args.prompt_set != "packaged":
+        suffix += "_extended"
+    stem = args.out_dir / f"cuda_decode_validation_{args.dtype}{suffix}"
+    try:
+        return validate(args, stem)
+    except (Exception, KeyboardInterrupt) as exc:
+        reason = f"{type(exc).__name__}: {exc}"
+        write_json(stem.with_suffix(".json"), {"passed": False, "completed": False, "reason": reason})
+        stem.with_suffix(".md").write_text(f"# Incomplete CUDA decode validation\n\n{reason}\n")
+        print(reason, file=sys.stderr)
+        return 2
+
+
+def validate(args, stem):
     dtype = DTYPES[args.dtype]
+    if args.workload_file is not None and not args.workload_file.is_file():
+        raise FileNotFoundError(f"replay workload not found: {args.workload_file}")
 
     source_start = source_identity()
+    if source_start is None:
+        raise ValueError("decode validation requires a workspace checkout")
     if args.expect_aggregate is not None and source_start["aggregate_sha256"] != args.expect_aggregate:
-        print(f"source aggregate {source_start['aggregate_sha256']} != expected {args.expect_aggregate}",
-              file=sys.stderr)
-        return 2
+        raise ValueError("source aggregate differs from --expect-aggregate")
 
     env = environment()
     model_ref, tokenizer = load_int8_model(dtype, backend="reference", revision=args.revision)
@@ -141,14 +158,13 @@ def main() -> int:
         if name.endswith((".qweight", ".scales"))
     )
     if not identical:
-        print(f"CUDA twin is not identical to the reference ({switched} QuantizedLinear modules)", file=sys.stderr)
-        return 1
+        raise ValueError(f"CUDA twin is not identical to the reference ({switched} QuantizedLinear modules)")
 
     prompts = load_prompts(args.prompt_set)
     inputs = [chat_inputs(tokenizer, p["text"], enable_thinking=False) for p in prompts]
     workload_path = args.workload_file or args.out_dir / f"workload_{args.prompt_set}_{args.dtype}_{args.tokens}.json"
     workload = load_or_create_workload(workload_path, model_ref, tokenizer, args.dtype, args.revision,
-                                       args.tokens, args.prompt_set)
+                                       args.tokens, args.prompt_set, replay=args.workload_file is not None)
     prompt_ids, continuations = workload_tensors(workload)
     report = run_decode_validation(model_ref, model_cuda, prompt_ids, args.tokens, GATES[dtype],
                                    continuations=continuations)
@@ -186,10 +202,6 @@ def main() -> int:
         "report": report,
         "smoke": [{"first_divergence": row["first_divergence"], "token_ids": row["token_ids"]} for row in smoke],
     }
-    suffix = "_v1" if args.backend == "cuda_v1" else ""
-    if args.prompt_set != "packaged":
-        suffix += "_extended"
-    stem = args.out_dir / f"cuda_decode_validation_{args.dtype}{suffix}"
     write_json(stem.with_suffix(".json"), result)
     markdown = _markdown(result)
     stem.with_suffix(".md").write_text(markdown)

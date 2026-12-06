@@ -197,6 +197,12 @@ def save_window(directory, index, window, identity, metrics):
     return record
 
 
+def _portable_identity(identity):
+    if isinstance(identity, dict) and isinstance(identity.get("source"), dict):
+        return {**identity, "source": {k: v for k, v in identity["source"].items() if k != "root"}}
+    return identity
+
+
 def load_windows(directory, plan, identity, paths):
     """Recover only a contiguous prefix of correctly attributed checkpoints."""
     records = []
@@ -206,7 +212,8 @@ def load_windows(directory, plan, identity, paths):
         record = json.loads(path.read_text())
         digest = record.pop("sha256", None)
         window = plan[index]
-        if (digest != content_hash(record) or record.get("identity") != identity
+        # Verify the original bytes before normalizing historical checkout metadata.
+        if (digest != content_hash(record) or _portable_identity(record.get("identity")) != _portable_identity(identity)
                 or record.get("index") != index or record.get("window") != vars(window)
                 or record.get("scored") != window.scored):
             raise ValueError(f"invalid or incompatible checkpoint {path.name}")

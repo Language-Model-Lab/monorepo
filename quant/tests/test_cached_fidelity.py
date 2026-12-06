@@ -90,7 +90,8 @@ def test_mixed_kernel_versions_missing_calls_and_hook_restoration(tiny_model, mo
 def test_checkpoints_resume_only_with_matching_identity_and_complete_coverage(tmp_path):
     plan = list(windows(20, ctx=8, stride=5))
     window = plan[0]
-    identity = {"source": "snapshot", "model": "revision", "policy": "ieee"}
+    identity = {"source": {"root": "/old/checkout", "aggregate_sha256": "snapshot"},
+                "model": "revision", "policy": "ieee"}
     zero = {"v0": 0, "v1": 0, "v1_paths": 0, "v1_calls_per_path": 0}
     one = {"v0": 0, "v1": 7, "v1_paths": 1, "v1_calls_per_path": 7}
     metrics = {"scored": window.scored,
@@ -101,6 +102,9 @@ def test_checkpoints_resume_only_with_matching_identity_and_complete_coverage(tm
                                for a, b in PAIRS}}
     saved = save_window(tmp_path, 0, window, identity, metrics)
     assert load_windows(tmp_path, plan, identity, ["proj"]) == [saved]
+    assert load_windows(tmp_path, plan, {**identity, "source": {"aggregate_sha256": "snapshot"}}, ["proj"]) == [saved]
+    with pytest.raises(ValueError, match="incompatible"):
+        load_windows(tmp_path, plan, {**identity, "source": {"aggregate_sha256": "drift"}}, ["proj"])
     assert summarize([saved], 32)["v1_calls"] == 7
     with pytest.raises(ValueError, match="incompatible"):
         load_windows(tmp_path, plan, {**identity, "policy": "tf32"}, ["proj"])

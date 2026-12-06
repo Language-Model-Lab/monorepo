@@ -18,20 +18,11 @@ from pathlib import Path
 INCLUDE = (
     "pyproject.toml",
     "uv.lock",
-    "README.md",
-    "backend/pyproject.toml",
-    "backend/README.md",
-    "backend/.python-version",
-    "backend/src",
-    "backend/tests",
-    "backend/JSON_examples",
+    ".python-version",
     "quant/pyproject.toml",
-    "quant/README.md",
     "quant/src",
     "quant/scripts",
     "quant/tests",
-    "documentation/plans/2026-10-25-kernel-phase-1.md",
-    "documentation/plans/2026-10-28-kernel-phase-1-implementation.md",
 )
 EXCLUDED_DIRS = {"__pycache__", ".pytest_cache", ".venv", "build", "dist"}
 EXCLUDED_DIR_SUFFIXES = (".egg-info",)
@@ -106,7 +97,6 @@ def source_identity(root: Path | None = None, include: tuple[str, ...] = INCLUDE
     text = manifest(root, include)
     lock = root / "uv.lock"
     return {
-        "root": str(root),
         "files": text.count("\n"),
         "aggregate_sha256": aggregate(text),
         "uv_lock_sha256": _sha256(lock) if lock.is_file() else None,

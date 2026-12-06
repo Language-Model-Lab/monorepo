@@ -18,18 +18,21 @@ from quant.precision import ieee_fp32_matmul, matmul_policy
 from quant.provenance import source_identity, workspace_root
 from quant.surgery import set_backend_
 
-DEFAULT_WORKLOAD = (workspace_root() / "documentation/artifacts/2026-11-24-k-plan-003/diagnosis/"
-                    "workload_extended_bfloat16_64.json")
-STRESS_ROWS = {"stress_memory": (14,), "stress_notes": (0, 12, 50)}
+DEFAULT_WORKLOAD = Path("documentation/artifacts/2026-11-24-k-plan-003/diagnosis/") / "workload_extended_bfloat16_64.json"
 
 
 @torch.no_grad()
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--workload-file", type=Path, default=DEFAULT_WORKLOAD)
+    parser.add_argument("--workload-file", type=Path, default=None)
     parser.add_argument("--expect-aggregate")
     args = parser.parse_args()
+    if args.workload_file is None:
+        root = workspace_root()
+        if root is None:
+            parser.error("--workload-file is required outside a workspace checkout")
+        args.workload_file = root / DEFAULT_WORKLOAD
     path = args.out_dir / "bf16_attention_trace.json"
     source = source_identity()
     report = {"source_start": source, "completed": False, "accepted": False, "model": MODEL_ID,

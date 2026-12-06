@@ -1,4 +1,4 @@
-S"""Matched original-FP16 versus INT8 teacher-forced model decode (K-PLAN-004).
+"""Matched original-FP16 versus INT8 teacher-forced model decode (K-PLAN-004).
 
 One fresh measurement process per candidate/block. All correctness preflights finish first.
 """

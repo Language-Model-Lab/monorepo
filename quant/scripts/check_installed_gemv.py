@@ -62,7 +62,8 @@ def main() -> int:
 
     import quant
     import quant.ext
-    from quant.gemv import gemv_16bit_control, int8_gemv
+    from quant import gemv
+    from quant.quantized_linear import QuantizedLinear
     from quant.precision import ieee_fp32_matmul
     from quant.provenance import workspace_root
 
@@ -88,25 +89,34 @@ def main() -> int:
     with torch.no_grad(), ieee_fp32_matmul():
         for dtype_name, limit in REL_L2.items():
             dtype = getattr(torch, dtype_name)
-            for kernel, shapes in (("int8_gemv", MODEL_SHAPES), ("gemv_16bit_control", CONTROL_SHAPES)):
+            for kernel, shapes in (("int8_gemv", MODEL_SHAPES), ("gemv_16bit_control", CONTROL_SHAPES),
+                                   ("int8_gemv_v1", MODEL_SHAPES), ("gemv_16bit_control_v1", CONTROL_SHAPES)):
                 for n, k in shapes:
                     for with_bias in (False, True):
                         x = torch.randn(1, k, device="cuda").to(dtype)
                         bias = torch.randn(n, device="cuda") * 0.1 if with_bias else None
-                        if kernel == "int8_gemv":
+                        if kernel.startswith("int8_gemv"):
                             q = torch.randint(-127, 128, (n, k), dtype=torch.int8, device="cuda")
                             scales = torch.rand(n, device="cuda") * 1e-2 + 4e-5
-                            y = int8_gemv(x, q, scales, bias)
+                            y = getattr(gemv, kernel)(x, q, scales, bias)
                             ref = F.linear(x.float(), q.float()) * scales
                         else:
                             w = (torch.randn(n, k, device="cuda") * 0.02).to(dtype)
-                            y = gemv_16bit_control(x, w, bias)
+                            y = getattr(gemv, kernel)(x, w, bias)
                             ref = F.linear(x.float(), w.float())
                         if bias is not None:
                             ref = ref + bias
                         err = rel_l2(y, ref)
                         cases.append({"kernel": kernel, "dtype": dtype_name, "N": n, "K": k, "bias": with_bias,
                                       "rel_l2": err, "passed": math.isfinite(err) and err < limit})
+
+    with torch.inference_mode(), ieee_fp32_matmul():
+        for backend, operation in (("cuda", gemv.int8_gemv), ("cuda_v1", gemv.int8_gemv_v1)):
+            source = torch.nn.Linear(33, 17, device="cuda", dtype=torch.bfloat16)
+            layer = QuantizedLinear.from_linear(source, backend=backend).half()
+            x = torch.randn(1, 1, 33, device="cuda", dtype=torch.float16)
+            expected = operation(x.view(1, 33), layer.qweight, layer.scales, layer.bias.float())
+            cases.append({"kernel": backend + " module dispatch", "passed": torch.equal(layer(x).view_as(expected), expected)})
 
     modules_from_checkout = sorted(
         name for name, module in list(sys.modules.items())

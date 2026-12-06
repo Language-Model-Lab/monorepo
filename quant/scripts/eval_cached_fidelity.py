@@ -26,8 +26,7 @@ from quant.provenance import source_identity, workspace_root
 
 DATASET = "Salesforce/wikitext"
 CONFIG = "wikitext-2-raw-v1"
-DEFAULT_WORKLOAD = (workspace_root() / "documentation/artifacts/2026-11-24-k-plan-003/diagnosis/"
-                    "workload_extended_float16_64.json")
+DEFAULT_WORKLOAD = Path("documentation/artifacts/2026-11-24-k-plan-003/diagnosis/") / "workload_extended_float16_64.json"
 
 
 @torch.no_grad()
@@ -122,11 +121,16 @@ def evaluate(args, directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--workload-file", type=Path, default=DEFAULT_WORKLOAD)
+    parser.add_argument("--workload-file", type=Path, default=None)
     parser.add_argument("--expect-aggregate")
     parser.add_argument("--pilot", action="store_true", help="score only the first 16 original windows")
     parser.add_argument("--resume", action="store_true", help="reuse the verified contiguous window prefix")
     args = parser.parse_args()
+    if args.workload_file is None:
+        root = workspace_root()
+        if root is None:
+            parser.error("--workload-file is required outside a workspace checkout")
+        args.workload_file = root / DEFAULT_WORKLOAD
     directory = args.out_dir / ("pilot" if args.pilot else "full")
     directory.mkdir(parents=True, exist_ok=True)
     with (directory / ".lock").open("a") as lock:

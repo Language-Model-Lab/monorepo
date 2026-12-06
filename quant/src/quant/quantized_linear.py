@@ -18,8 +18,8 @@ class QuantizedLinear(nn.Module):
     the exact math of plan section 5.1, and the FP32 reference the CUDA kernel is tested against.
 
     The cuda backend runs single-vector inputs (batch-1 decode) through the v0 INT8 GEMV kernel and every
-    other input through the reference arithmetic, so prefill keeps the reference numerics. It is
-    inference-only and needs CUDA tensors with FP16 or BF16 activations.
+    other input through the reference arithmetic unless FP16 scratch prefill is enabled.
+    Both CUDA variants are inference-only and require FP16 or BF16 CUDA activations.
     """
 
     def __init__(
@@ -38,6 +38,7 @@ class QuantizedLinear(nn.Module):
         self.in_features = in_features
         self.out_features = out_features
         self.backend = backend
+        self._prefill_scratch = None
         self.register_buffer("qweight", torch.empty(out_features, in_features, dtype=torch.int8, device=device))
         self.register_buffer("scales", torch.empty(out_features, dtype=torch.float32, device=device))
         if bias:
@@ -82,15 +83,14 @@ class QuantizedLinear(nn.Module):
         if x.shape[-1] != self.in_features:
             raise ValueError(f"expected {self.in_features} input features, got shape {tuple(x.shape)}")
         # Never fall back to CPU execution silently: a CUDA backend on CPU tensors is a configuration error.
-        if not (x.is_cuda and self.qweight.is_cuda and self.scales.is_cuda):
+        if not x.is_cuda:
             raise RuntimeError(
                 f"backend='cuda' needs CUDA tensors; got x on {x.device}, qweight on {self.qweight.device}, "
                 f"scales on {self.scales.device}"
             )
         if x.dtype not in CUDA_ACTIVATION_DTYPES:
             raise RuntimeError(f"backend='cuda' needs float16 or bfloat16 activations, got {x.dtype}")
-        for name in ("qweight", "scales", "bias"):
-            buffer = getattr(self, name)
+        for name, buffer in (("qweight", self.qweight), ("scales", self.scales), ("bias", self.bias)):
             if buffer is not None and buffer.device != x.device:
                 raise RuntimeError(f"{name} is on {buffer.device} but x is on {x.device}")
         # One contract for both paths below, although only the kernel lacks a backward.
@@ -104,6 +104,14 @@ class QuantizedLinear(nn.Module):
         if vectors == 0:
             return x.new_empty((*leading, self.out_features))
         if vectors > 1:
+            if self._prefill_scratch is not None and x.dtype == torch.float16:
+                scratch, stream = self._prefill_scratch
+                if torch.cuda.current_stream(x.device) != stream:
+                    raise RuntimeError("FP16 prefill scratch is owned by a different CUDA stream")
+                weight = scratch[:self.qweight.numel()].view_as(self.qweight)
+                torch.mul(self.qweight, self.scales[:, None], out=weight)
+                bias = self.bias.to(x.dtype) if self.bias is not None else None
+                return F.linear(x, weight, bias)
             return self._reference_forward(x)
         bias = self.bias.float() if self.bias is not None else None
         kernel = _gemv.int8_gemv_v1 if self.backend == "cuda_v1" else _gemv.int8_gemv

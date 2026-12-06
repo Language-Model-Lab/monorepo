@@ -51,7 +51,7 @@ def main():
         model, tokenizer = load_int8_model(dtype, revision=args.revision)
         path = args.workload_file or args.out_dir / f"workload_{args.prompt_set}_{args.dtype}_{args.tokens}.json"
         workload = load_or_create_workload(path, model, tokenizer, args.dtype, args.revision, args.tokens,
-                                           args.prompt_set)
+                                           args.prompt_set, replay=args.workload_file is not None)
         result["workload"] = {"path": str(path.resolve()), "sha256": workload["sha256"],
                               "revision": workload["revision"], "tokens": workload["tokens"]}
         for backend in args.backends:

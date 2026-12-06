@@ -8,12 +8,35 @@ import tempfile
 import time
 import warnings
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import torch
 
 WORKER = Path(__file__).with_name("_nvml_worker.py")
 REPO = Path(__file__).resolve().parents[3]
+
+
+def cuda_uuid(device=None) -> str:
+    props = torch.cuda.get_device_properties(device)
+    uid = str(props.uuid)
+    return uid if uid.startswith(("GPU-", "MIG-")) else f"GPU-{uid}"
+
+
+@cache
+def _nvml_handle(uuid):
+    import pynvml
+
+    pynvml.nvmlInit()
+    return pynvml.nvmlDeviceGetHandleByUUID(uuid)
+
+
+def current_sm_clock_mhz() -> int:
+    import pynvml
+
+    handle = _nvml_handle(cuda_uuid())
+    return pynvml.nvmlDeviceGetClockInfo(handle, pynvml.NVML_CLOCK_SM) or pynvml.nvmlDeviceGetMaxClockInfo(
+        handle, pynvml.NVML_CLOCK_SM)
 
 # NVML clock-event reason bits (nvml.h, nvmlClocksEventReason*)
 REASON_SW_POWER_CAP = 0x4
@@ -33,6 +56,7 @@ class Sample:
     temp_c: int
     power_w: float
     reasons: int
+    cpu_mhz: float | None = None
 
 
 class TelemetrySampler:
@@ -40,10 +64,10 @@ class TelemetrySampler:
 
     The sampler process runs a standalone script, so it never competes with the benchmark for the GIL.
     Samples go to a file; samples() reads whatever has been written so far.
-    NVML device 0 is assumed to be the CUDA device in use (single-GPU machines).
+    The worker resolves the selected CUDA device by UUID.
     """
 
-    def __init__(self, interval_ms: float = 100, device_index: int = 0):
+    def __init__(self, interval_ms: float = 100, device_index: int | None = None):
         self.interval_ms = interval_ms
         self.device_index = device_index
         self._dir = None
@@ -54,7 +78,7 @@ class TelemetrySampler:
         self._dir = tempfile.TemporaryDirectory()
         self.path = Path(self._dir.name) / "samples.csv"
         self._proc = subprocess.Popen(
-            [sys.executable, str(WORKER), str(self.path), str(self.interval_ms), str(self.device_index)]
+            [sys.executable, str(WORKER), str(self.path), str(self.interval_ms), cuda_uuid(self.device_index)]
         )
         deadline = time.monotonic() + 10
         while not self.samples():
@@ -91,9 +115,10 @@ class TelemetrySampler:
         out = []
         for line in lines:
             parts = line.split(",")
-            if len(parts) != 6:  # a line still being written
+            if len(parts) != 7:  # a line still being written
                 continue
-            out.append(Sample(float(parts[0]), int(parts[1]), int(parts[2]), int(parts[3]), float(parts[4]), int(parts[5])))
+            out.append(Sample(float(parts[0]), int(parts[1]), int(parts[2]), int(parts[3]), float(parts[4]),
+                              int(parts[5]), float(parts[6]) if parts[6] else None))
         return out
 
 
@@ -114,6 +139,7 @@ def stability(samples: list[Sample]) -> dict:
     sm = [s.sm_mhz for s in samples]
     mem = [s.mem_mhz for s in samples]
     sm_median, mem_median = statistics.median(sm), statistics.median(mem)
+    cpu = [s.cpu_mhz for s in samples if s.cpu_mhz is not None]
     return {
         "n_samples": len(samples),
         "sm_median_mhz": sm_median,
@@ -127,6 +153,7 @@ def stability(samples: list[Sample]) -> dict:
         "power_max_w": max(s.power_w for s in samples),
         "power_capped": any(s.reasons & POWER_REASONS for s in samples),
         "thermal_slowdown": any(s.reasons & THERMAL_REASONS for s in samples),
+        "cpu_mhz_median": statistics.median(cpu) if cpu else None,
     }
 
 
@@ -170,8 +197,7 @@ def environment(device=None) -> dict:
 
     device = torch.device(device if device is not None else torch.cuda.current_device())
     props = torch.cuda.get_device_properties(device)
-    pynvml.nvmlInit()
-    handle = pynvml.nvmlDeviceGetHandleByIndex(0)
+    handle = _nvml_handle(cuda_uuid(device))
     bus_bits = pynvml.nvmlDeviceGetMemoryBusWidth(handle)
     max_mem_mhz = pynvml.nvmlDeviceGetMaxClockInfo(handle, pynvml.NVML_CLOCK_MEM)
     try:
@@ -199,6 +225,8 @@ def environment(device=None) -> dict:
         "enforced_power_limit_w": pynvml.nvmlDeviceGetEnforcedPowerLimit(handle) / 1000,
         "on_ac_power": on_ac_power(),
         "power_profile": _read("/sys/firmware/acpi/platform_profile"),
+        "cpu_governors": sorted({value for path in Path("/sys/devices/system/cpu/cpufreq").glob(
+            "policy*/scaling_governor") if (value := _read(str(path))) is not None}),
         "git_commit": commit,
     }
     env["warnings"] = []

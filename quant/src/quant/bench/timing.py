@@ -15,11 +15,22 @@ class L2Flusher:
         device = torch.device(device if device is not None else torch.cuda.current_device())
         l2 = torch.cuda.get_device_properties(device).L2_cache_size
         self.nbytes = factor * l2
-        self.buffer = torch.zeros(self.nbytes // 4, dtype=torch.int32, device=device)
+        rng = torch.Generator(device=device).manual_seed(0)
+        bits = torch.iinfo(torch.int32)
+        self.buffer = torch.randint(bits.min, bits.max + 1, (self.nbytes // 4,), dtype=torch.int32,
+                                    device=device, generator=rng)
         self._out = torch.empty((), dtype=torch.int64, device=device)
 
     def flush(self) -> None:
         torch.sum(self.buffer, dim=0, dtype=torch.int64, out=self._out)
+
+
+def _queue_ahead(ms: float) -> None:
+    if ms > 0:
+        from quant.bench.telemetry import current_sm_clock_mhz
+
+        # NVML samples MHz. The resulting delay is approximate if clocks change.
+        torch.cuda._sleep(round(ms * current_sm_clock_mhz() * 1000))
 
 
 def time_cuda(
@@ -42,8 +53,7 @@ def time_cuda(
         fn()
     starts = [torch.cuda.Event(enable_timing=True) for _ in range(iters)]
     ends = [torch.cuda.Event(enable_timing=True) for _ in range(iters)]
-    if queue_ahead_ms > 0:
-        torch.cuda._sleep(int(queue_ahead_ms * 1e-3 * 2e9))  # cycles; at least queue_ahead_ms below 2 GHz
+    _queue_ahead(queue_ahead_ms)
     for start, end in zip(starts, ends):
         if flush is not None:
             flush.flush()
@@ -77,8 +87,7 @@ def time_cuda_rotating(
             fn()
     starts = [torch.cuda.Event(enable_timing=True) for _ in range(iters)]
     ends = [torch.cuda.Event(enable_timing=True) for _ in range(iters)]
-    if queue_ahead_ms > 0:
-        torch.cuda._sleep(int(queue_ahead_ms * 1e-3 * 2e9))
+    _queue_ahead(queue_ahead_ms)
     for start, end in zip(starts, ends):
         start.record()
         for fn in fns:

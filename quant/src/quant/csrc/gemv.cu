@@ -134,7 +134,7 @@ torch::Tensor int8_gemv(const torch::Tensor& x, const torch::Tensor& qweight, co
     const c10::cuda::CUDAGuard guard(x.device());
     auto y = torch::empty({1, n_rows}, x.options());
     const auto stream = at::cuda::getCurrentCUDAStream();
-    AT_DISPATCH_REDUCED_FLOATING_TYPES(x.scalar_type(), "int8_gemv_v0", [&] {
+    AT_DISPATCH_REDUCED_FLOATING_TYPES(x.scalar_type(), (V1 ? "int8_gemv_v1" : "int8_gemv_v0"), [&] {
         if constexpr (V1) {
             gemv_v1_kernel<scalar_t, int8_t, true><<<grid_for(n_rows, kThreads / 32), kThreads, 0, stream>>>(
                 x.data_ptr<scalar_t>(), qweight.data_ptr<int8_t>(), scales.data_ptr<float>(),
@@ -161,7 +161,7 @@ torch::Tensor gemv_16bit_control(const torch::Tensor& x, const torch::Tensor& we
     const c10::cuda::CUDAGuard guard(x.device());
     auto y = torch::empty({1, n_rows}, x.options());
     const auto stream = at::cuda::getCurrentCUDAStream();
-    AT_DISPATCH_REDUCED_FLOATING_TYPES(x.scalar_type(), "gemv16_control_v0", [&] {
+    AT_DISPATCH_REDUCED_FLOATING_TYPES(x.scalar_type(), (V1 ? "gemv16_control_v1" : "gemv16_control_v0"), [&] {
         if constexpr (V1) {
             gemv_v1_kernel<scalar_t, scalar_t, false><<<grid_for(n_rows, kThreads / 32), kThreads, 0, stream>>>(
                 x.data_ptr<scalar_t>(), weight.data_ptr<scalar_t>(), nullptr,

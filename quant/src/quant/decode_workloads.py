@@ -64,9 +64,9 @@ def validate_workload(workload, tokenizer, dtype, revision, tokens, prompt_set="
     return workload
 
 
-def load_or_create_workload(path, model, tokenizer, dtype, revision, tokens, prompt_set="extended"):
+def load_or_create_workload(path, model, tokenizer, dtype, revision, tokens, prompt_set="extended", *, replay=False):
     path = Path(path)
-    if path.exists():
+    if replay or path.exists():
         result = json.loads(path.read_text())
     else:
         result = make_workload(model, tokenizer, dtype, revision, tokens, prompt_set)

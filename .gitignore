@@ -47,5 +47,11 @@ Thumbs.db
 #local experiment results
 /quant/results/
 
-# Generated documentation artifacts (source Markdown and diagrams are tracked)
-/documentation/artifacts/
+# Optional local notes
+/documentation/private/
+
+# Ignore generated evidence, preserving the FP16 workload used by tests and scripts.
+/documentation/artifacts/**
+!/documentation/artifacts/2026-11-24-k-plan-003/
+!/documentation/artifacts/2026-11-24-k-plan-003/diagnosis/
+!/documentation/artifacts/2026-11-24-k-plan-003/diagnosis/workload_extended_float16_64.json

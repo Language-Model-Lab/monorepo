@@ -56,8 +56,13 @@ def main():
     parser.add_argument("--tokens", type=int, default=64)
     parser.add_argument("--expect-aggregate")
     parser.add_argument("--historical-dir", type=Path,
-                        default=workspace_root() / "documentation/artifacts/2026-11-11-kernel-v1/decode")
+                        default=None)
     args = parser.parse_args()
+    if args.historical_dir is None:
+        root = workspace_root()
+        if root is None:
+            parser.error("--historical-dir is required outside a workspace checkout")
+        args.historical_dir = root / "documentation/artifacts/2026-11-11-kernel-v1/decode"
     result = {"source_start": source_identity(), "configurations": [], "completed": False,
               "args": vars(args), "accepted": False}
     try:

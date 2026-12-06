@@ -88,5 +88,6 @@ def test_real_checkout_identity():
     assert root == Path(__file__).resolve().parents[2]
     files = source_files(root)
     assert "quant/src/quant/csrc/gemv.cu" in files and "uv.lock" in files
-    assert "documentation/plans/2026-10-28-kernel-phase-1-implementation.md" in files
+    assert ".python-version" in files
+    assert not any(f.startswith(("documentation/", "backend/")) or f.endswith(".md") for f in files)
     assert not any(f.endswith(".pyc") or "/results/" in f or "egg-info" in f for f in files)

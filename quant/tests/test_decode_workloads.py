@@ -69,3 +69,10 @@ def test_workload_roundtrip_reuses_exact_tokens(frozen, monkeypatch, tmp_path):
 def test_validation_rejects_mismatched_fixed_continuations():
     with pytest.raises(ValueError, match="continuations"):
         run_decode_validation(None, None, [torch.arange(3)], 4, GATES[torch.float16], continuations=[])
+
+
+def test_missing_replay_is_not_created(tmp_path):
+    path = tmp_path / "missing.json"
+    with pytest.raises(FileNotFoundError):
+        workloads.load_or_create_workload(path, None, None, "float16", "revision", 4, replay=True)
+    assert not path.exists()
