@@ -35,3 +35,17 @@ def int8_gemv(
 def gemv_16bit_control(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
     _check_inference(x, weight, bias)
     return _ext().gemv_16bit_control(x, weight, bias)
+
+
+def int8_gemv_v1(x: torch.Tensor, qweight: torch.Tensor, scales: torch.Tensor,
+                 bias: torch.Tensor | None = None) -> torch.Tensor:
+    """Warp-per-row GEMV with aligned 16-byte loads and scalar alignment/tail fallbacks."""
+    _check_inference(x, qweight, scales, bias)
+    return _ext().int8_gemv_v1(x, qweight, scales, bias)
+
+
+def gemv_16bit_control_v1(x: torch.Tensor, weight: torch.Tensor,
+                         bias: torch.Tensor | None = None) -> torch.Tensor:
+    """16-bit structural control for int8_gemv_v1."""
+    _check_inference(x, weight, bias)
+    return _ext().gemv_16bit_control_v1(x, weight, bias)

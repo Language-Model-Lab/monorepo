@@ -183,6 +183,7 @@ def environment(device=None) -> dict:
     env = {
         "timestamp": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
         "gpu": props.name,
+        "gpu_uuid": pynvml.nvmlDeviceGetUUID(handle),
         "sm_count": props.multi_processor_count,
         "l2_bytes": props.L2_cache_size,
         "memory_bytes": props.total_memory,

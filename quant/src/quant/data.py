@@ -17,8 +17,13 @@ def tokenize_corpus(tokenizer, text: str) -> torch.Tensor:
 
 
 #The form of the fixed prompt set resembles: [{"id": ..., "text": ...}, ...].
-def load_prompts() -> list[dict]:
-    return json.loads(files("quant").joinpath("prompts.json").read_text(encoding="utf-8"))
+def load_prompts(prompt_set: str = "packaged") -> list[dict]:
+    if prompt_set not in ("packaged", "extended"):
+        raise ValueError(f"unknown prompt set {prompt_set!r}")
+    prompts = json.loads(files("quant").joinpath("prompts.json").read_text(encoding="utf-8"))
+    if prompt_set == "extended":
+        prompts += json.loads(files("quant").joinpath("decode_stress_prompts.json").read_text(encoding="utf-8"))
+    return prompts
 
 
 #Single turn chat prompt with the thinking mode hard switch: {"input_ids", "attention_mask"}.

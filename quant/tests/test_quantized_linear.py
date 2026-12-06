@@ -94,3 +94,9 @@ def test_cuda_backend_rejects_wrong_feature_count(linear):
 def test_unknown_backend_rejected(linear):
     with pytest.raises(ValueError):
         QuantizedLinear.from_linear(linear, backend="triton")
+
+
+def test_cuda_backend_rejects_scalar(linear):
+    module = QuantizedLinear.from_linear(linear, backend="cuda")
+    with pytest.raises(ValueError, match="scalar"):
+        module(torch.tensor(1.0))

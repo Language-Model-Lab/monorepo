@@ -23,14 +23,14 @@ def ieee_oracle():
         yield
 
 
-@pytest.fixture(params=DTYPES, ids=str)
+@pytest.fixture(params=[(dtype, backend) for dtype in DTYPES for backend in ("cuda", "cuda_v1")], ids=str)
 def modules(request):
     """A CUDA-backend module and a reference module quantized from the same linear (with a bias, which
     Qwen3 lacks, so the bias path is exercised)."""
     torch.manual_seed(0)
-    dtype = request.param
+    dtype, backend = request.param
     linear = nn.Linear(K, N, bias=True, dtype=torch.bfloat16, device="cuda")
-    cuda = QuantizedLinear.from_linear(linear, backend="cuda").to(dtype)
+    cuda = QuantizedLinear.from_linear(linear, backend=backend).to(dtype)
     reference = QuantizedLinear.from_linear(linear, backend="reference").to(dtype)
     return cuda, reference, dtype
 
@@ -86,6 +86,15 @@ def test_fp32_activations_rejected(modules):
     cuda, _, _ = modules
     with torch.no_grad(), pytest.raises(RuntimeError, match="float16 or bfloat16"):
         cuda(torch.randn(1, K, device="cuda"))
+
+
+@pytest.mark.parametrize("shape", [(0, K), (2, K), (1, K)])
+@torch.no_grad()
+def test_device_mismatch_rejected_before_dispatch(modules, shape):
+    cuda, _, dtype = modules
+    cuda.bias = cuda.bias.cpu()
+    with pytest.raises(RuntimeError, match="bias is on"):
+        cuda(_x(shape, dtype))
 
 
 def test_inference_only_for_every_vector_count(modules):
@@ -147,7 +156,7 @@ def test_buffers_and_state_dict_round_trip(modules):
     cuda, _, dtype = modules
     assert set(cuda.state_dict()) == {"qweight", "scales", "bias"}
     assert cuda.qweight.dtype == torch.int8 and cuda.scales.dtype == torch.float32
-    restored = QuantizedLinear(K, N, bias=True, backend="cuda", device="cuda", bias_dtype=dtype)
+    restored = QuantizedLinear(K, N, bias=True, backend=cuda.backend, device="cuda", bias_dtype=dtype)
     restored.load_state_dict(cuda.state_dict())
     x = _x((1, K), dtype)
     assert torch.equal(restored(x), cuda(x))

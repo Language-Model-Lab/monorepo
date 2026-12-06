@@ -129,12 +129,14 @@ def _qweight_paths(model) -> dict[int, str]:
 
 @contextmanager
 def _wrapped_kernel(wrapper):
-    original = gemv.int8_gemv
-    gemv.int8_gemv = wrapper(original)
+    originals = {name: getattr(gemv, name) for name in ("int8_gemv", "int8_gemv_v1")}
     try:
+        for name, original in originals.items():
+            setattr(gemv, name, wrapper(original))
         yield
     finally:
-        gemv.int8_gemv = original
+        for name, original in originals.items():
+            setattr(gemv, name, original)
 
 
 @contextmanager
@@ -167,12 +169,14 @@ def kernel_local_errors(model):
             ref = F.linear(x.float(), qweight.float()) * scales
             if bias is not None:
                 ref = ref + bias
-            finite = bool(torch.isfinite(y).all())
+            finite = bool(torch.isfinite(y).all()) and bool(torch.isfinite(ref).all())
+            error = rel_l2(y, ref) if finite else math.inf
+            finite = finite and math.isfinite(error)
             entry = errors.setdefault(paths.get(qweight.data_ptr(), UNKNOWN),
                                       {"calls": 0, "max_rel_l2": 0.0, "all_finite": True})
             entry["calls"] += 1
             entry["all_finite"] = entry["all_finite"] and finite
-            entry["max_rel_l2"] = max(entry["max_rel_l2"], rel_l2(y, ref) if finite else math.inf)
+            entry["max_rel_l2"] = max(entry["max_rel_l2"], error if finite else math.inf)
             return y
         return checking
 
@@ -216,7 +220,8 @@ def _token_hash(ids: torch.Tensor) -> str:
 
 
 def run_decode_validation(
-    model_ref, model_cuda, prompts: list[torch.Tensor], tokens: int, gate: Gate, *, overrides: dict | None = None
+    model_ref, model_cuda, prompts: list[torch.Tensor], tokens: int, gate: Gate, *, overrides: dict | None = None,
+    continuations: list[torch.Tensor] | None = None,
 ) -> dict:
     """Runs the four passes per prompt under the IEEE FP32 policy and evaluates G1-G3, coverage and the
     local kernel check.
@@ -229,6 +234,10 @@ def run_decode_validation(
         raise ValueError(f"tokens must be at least 2 so that decode steps run, got {tokens}")
     if not prompts:
         raise ValueError("prompts must not be empty")
+    if continuations is not None and (len(continuations) != len(prompts)
+                                     or any(c.ndim != 1 or c.numel() != tokens or c.dtype != torch.int64
+                                            for c in continuations)):
+        raise ValueError("continuations must contain one int64 vector of length tokens per prompt")
     passes = {
         "ref_cached": (model_ref, cached_decode_logits),
         "ref_full": (model_ref, full_prefix_logits),
@@ -239,8 +248,9 @@ def run_decode_validation(
     expected_paths = [name for name, m in model_cuda.named_modules() if isinstance(m, QuantizedLinear)]
     results = []
     with ieee_fp32_matmul() as policy:
-        for prompt in prompts:
-            continuation = greedy_continuation(model_ref, prompt, tokens)
+        for index, prompt in enumerate(prompts):
+            continuation = (greedy_continuation(model_ref, prompt, tokens) if continuations is None
+                            else continuations[index])
             logits, coverage, local = {}, {}, None
             for name, (model, fn) in passes.items():
                 checker = kernel_local_errors(model_cuda) if name == "cuda_cached" else nullcontext({})

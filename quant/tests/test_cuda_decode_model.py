@@ -16,11 +16,13 @@ pytestmark = [
 ]
 
 
-@pytest.fixture(scope="module")
-def models():
-    model_ref, tokenizer = load_int8_model(torch.float16, backend="reference")
+@pytest.fixture(scope="module", params=["cuda", "cuda_v1"])
+def models(request):
+    model_ref, tokenizer = load_int8_model(
+        torch.float16, backend="reference", revision="c1899de289a04d12100db370d81485cdf75e47ca"
+    )
     model_cuda = copy.deepcopy(model_ref)
-    assert set_backend_(model_cuda, "cuda") == 28 * 7
+    assert set_backend_(model_cuda, request.param) == 28 * 7
     return model_ref, model_cuda, tokenizer
 
 

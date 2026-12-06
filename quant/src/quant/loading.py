@@ -36,9 +36,10 @@ def load_int8_model(
     device: str = "cuda",
     model_id: str = MODEL_ID,
     revision: str | None = None,
+    attn_implementation: str = "sdpa",
 ):
-    model, tokenizer = load_model(torch.bfloat16, device=device, model_id=model_id, revision=revision)
+    model, tokenizer = load_model(torch.bfloat16, device=device, model_id=model_id, revision=revision,
+                                  attn_implementation=attn_implementation)
     quantize_model_(model, backend=backend)
     model.to(dtype)
     return model, tokenizer
-

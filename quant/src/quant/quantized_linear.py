@@ -7,7 +7,7 @@ from torch import nn
 from quant import gemv as _gemv
 from quant.quantize import quantize_int8_per_channel
 
-BACKENDS = ("reference", "cuda")
+BACKENDS = ("reference", "cuda", "cuda_v1")
 CUDA_ACTIVATION_DTYPES = (torch.float16, torch.bfloat16)
 
 
@@ -66,7 +66,7 @@ class QuantizedLinear(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         if self.backend == "reference":
             return self._reference_forward(x)
-        if self.backend == "cuda":
+        if self.backend in ("cuda", "cuda_v1"):
             return self._cuda_forward(x)
         raise ValueError(f"unknown backend {self.backend!r}")
 
@@ -77,6 +77,8 @@ class QuantizedLinear(nn.Module):
         return y.to(x.dtype)
 
     def _cuda_forward(self, x: torch.Tensor) -> torch.Tensor:
+        if x.ndim == 0:
+            raise ValueError("expected input shape [..., K], got a scalar")
         if x.shape[-1] != self.in_features:
             raise ValueError(f"expected {self.in_features} input features, got shape {tuple(x.shape)}")
         # Never fall back to CPU execution silently: a CUDA backend on CPU tensors is a configuration error.
@@ -87,6 +89,10 @@ class QuantizedLinear(nn.Module):
             )
         if x.dtype not in CUDA_ACTIVATION_DTYPES:
             raise RuntimeError(f"backend='cuda' needs float16 or bfloat16 activations, got {x.dtype}")
+        for name in ("qweight", "scales", "bias"):
+            buffer = getattr(self, name)
+            if buffer is not None and buffer.device != x.device:
+                raise RuntimeError(f"{name} is on {buffer.device} but x is on {x.device}")
         # One contract for both paths below, although only the kernel lacks a backward.
         if torch.is_grad_enabled() and x.requires_grad:
             raise RuntimeError(
@@ -100,7 +106,8 @@ class QuantizedLinear(nn.Module):
         if vectors > 1:
             return self._reference_forward(x)
         bias = self.bias.float() if self.bias is not None else None
-        y = _gemv.int8_gemv(x.reshape(1, self.in_features).contiguous(), self.qweight, self.scales, bias)
+        kernel = _gemv.int8_gemv_v1 if self.backend == "cuda_v1" else _gemv.int8_gemv
+        y = kernel(x.reshape(1, self.in_features).contiguous(), self.qweight, self.scales, bias)
         return y.view(*leading, self.out_features)
 
     def _apply(self, fn, recurse=True):

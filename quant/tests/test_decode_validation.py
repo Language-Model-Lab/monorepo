@@ -18,6 +18,7 @@ from quant.decode_validation import (
     coverage_check,
     evaluate_gates,
     local_check,
+    kernel_local_errors,
     rel_l2,
     report_exit_code,
     run_decode_validation,
@@ -107,6 +108,18 @@ def test_local_check_needs_every_path_within_its_limit():
     assert not local_check({"a": entry(5e-4), "b": entry(0.0, finite=False)}, ["a", "b"], GATE)["passed"]
 
 
+@pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+def test_local_check_rejects_nonfinite_reference(monkeypatch, bad):
+    module = QuantizedLinear(2, 2)
+    module.qweight.fill_(1)
+    module.scales.fill_(bad)
+    monkeypatch.setattr(quant.gemv, "int8_gemv", lambda x, q, s, b=None: torch.zeros(1, 2))
+    with kernel_local_errors(module) as errors:
+        quant.gemv.int8_gemv(torch.ones(1, 2), module.qweight, module.scales)
+    assert not local_check(errors, [""], GATE)["passed"]
+    assert errors[""]["max_rel_l2"] == math.inf
+
+
 def test_coverage_requires_the_exact_path_set_and_counts():
     paths = ["a", "b"]
     assert coverage_check(Counter(a=3, b=3), paths, 3)["passed"]
@@ -129,16 +142,16 @@ def test_exit_code_follows_the_report():
 
 #GPU: tiny Qwen3 through both backends
 
-@pytest.fixture(params=DTYPES, ids=str)
+@pytest.fixture(params=[(dtype, backend) for dtype in DTYPES for backend in ("cuda", "cuda_v1")], ids=str)
 def pair(request, tiny_model):
     """(reference model, CUDA model, dtype) sharing identical quantized buffers."""
-    dtype = request.param
+    dtype, backend = request.param
     model = tiny_model.cuda()
     quantize_model_(model)
     model.to(dtype)
     reference = copy.deepcopy(model)
     set_backend_(reference, "reference")
-    set_backend_(model, "cuda")
+    set_backend_(model, backend)
     return reference, model, dtype
 
 
@@ -237,8 +250,9 @@ def test_each_corruption_fails_its_comparisons(pair, name):
 @requires_cuda
 def test_perturbed_kernel_output_fails_g1_g3_and_local(pair, monkeypatch):
     reference, cuda_model, dtype = pair
-    original = quant.gemv.int8_gemv
-    monkeypatch.setattr(quant.gemv, "int8_gemv", lambda x, q, s, b=None: original(x, q, s, b) * 1.1)
+    kernel_name = "int8_gemv_v1" if cuda_model.model.layers[0].mlp.up_proj.backend == "cuda_v1" else "int8_gemv"
+    original = getattr(quant.gemv, kernel_name)
+    monkeypatch.setattr(quant.gemv, kernel_name, lambda x, q, s, b=None: original(x, q, s, b) * 1.1)
     report = run_decode_validation(reference, cuda_model, _prompts(cuda_model, 1), tokens=4, gate=GATES[dtype])
     assert _failed(report) == {"G1", "G3"}
     assert not report["checks"]["local"] and report["checks"]["coverage"] and report_exit_code(report) == 1
@@ -249,9 +263,10 @@ def test_perturbed_kernel_output_fails_g1_g3_and_local(pair, monkeypatch):
 def test_small_kernel_error_fails_the_local_check(pair, monkeypatch):
     # An error too small to see through the model's noise is still caught per kernel call.
     reference, cuda_model, dtype = pair
-    original = quant.gemv.int8_gemv
+    kernel_name = "int8_gemv_v1" if cuda_model.model.layers[0].mlp.up_proj.backend == "cuda_v1" else "int8_gemv"
+    original = getattr(quant.gemv, kernel_name)
     bump = 3 * GATES[dtype].local_rel_l2
-    monkeypatch.setattr(quant.gemv, "int8_gemv", lambda x, q, s, b=None: original(x, q, s, b) * (1 + bump))
+    monkeypatch.setattr(quant.gemv, kernel_name, lambda x, q, s, b=None: original(x, q, s, b) * (1 + bump))
     report = run_decode_validation(reference, cuda_model, _prompts(cuda_model, 1), tokens=4, gate=GATES[dtype])
     assert not report["checks"]["local"] and report_exit_code(report) == 1
 

@@ -28,4 +28,3 @@ def bandwidth_ext():
 
 def gemv_ext():
     return load_extension("quant_gemv", ("gemv.cu",))
-

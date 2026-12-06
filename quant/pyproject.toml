@@ -26,7 +26,7 @@ where = ["src"]
 namespaces = false
 
 [tool.setuptools.package-data]
-quant = ["prompts.json", "csrc/*.cu", "csrc/*.cpp", "csrc/*.h", "csrc/*.cuh"]
+quant = ["prompts.json", "decode_stress_prompts.json", "csrc/*.cu", "csrc/*.cpp", "csrc/*.h", "csrc/*.cuh"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

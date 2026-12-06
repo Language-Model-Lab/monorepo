@@ -23,6 +23,7 @@ from quant.bench.report import write_json
 from quant.bench.telemetry import environment
 from quant.data import chat_inputs, load_prompts
 from quant.decode_validation import COMPARISONS, GATES, report_exit_code, run_decode_validation
+from quant.decode_workloads import load_or_create_workload, workload_tensors
 from quant.fidelity import generate_side_by_side
 from quant.loading import MODEL_ID, load_int8_model
 from quant.precision import ieee_fp32_matmul
@@ -112,6 +113,9 @@ def main() -> int:
     parser.add_argument("--dtype", choices=DTYPES, default="float16")
     parser.add_argument("--revision", default=None, help="checkpoint commit to load; record it for evidence")
     parser.add_argument("--tokens", type=int, default=16)
+    parser.add_argument("--backend", choices=["cuda", "cuda_v1"], default="cuda")
+    parser.add_argument("--prompt-set", choices=["packaged", "extended"], default="packaged")
+    parser.add_argument("--workload-file", type=Path, default=None)
     parser.add_argument("--smoke-tokens", type=int, default=32)
     parser.add_argument("--expect-aggregate", default=None, help="frozen source aggregate the run must match")
     parser.add_argument("--out-dir", type=Path, default=RESULTS)
@@ -129,7 +133,7 @@ def main() -> int:
     env = environment()
     model_ref, tokenizer = load_int8_model(dtype, backend="reference", revision=args.revision)
     model_cuda = copy.deepcopy(model_ref)
-    switched = set_backend_(model_cuda, "cuda")
+    switched = set_backend_(model_cuda, args.backend)
     ref_buffers = dict(model_ref.named_buffers())
     identical = switched == EXPECTED_LINEARS and all(
         torch.equal(buffer, ref_buffers[name])
@@ -140,10 +144,14 @@ def main() -> int:
         print(f"CUDA twin is not identical to the reference ({switched} QuantizedLinear modules)", file=sys.stderr)
         return 1
 
-    prompts = load_prompts()
+    prompts = load_prompts(args.prompt_set)
     inputs = [chat_inputs(tokenizer, p["text"], enable_thinking=False) for p in prompts]
-    report = run_decode_validation(model_ref, model_cuda, [i["input_ids"][0] for i in inputs], args.tokens,
-                                   GATES[dtype])
+    workload_path = args.workload_file or args.out_dir / f"workload_{args.prompt_set}_{args.dtype}_{args.tokens}.json"
+    workload = load_or_create_workload(workload_path, model_ref, tokenizer, args.dtype, args.revision,
+                                       args.tokens, args.prompt_set)
+    prompt_ids, continuations = workload_tensors(workload)
+    report = run_decode_validation(model_ref, model_cuda, prompt_ids, args.tokens, GATES[dtype],
+                                   continuations=continuations)
     with ieee_fp32_matmul():
         smoke = generate_side_by_side({"int8_ref": model_ref, "int8_cuda": model_cuda}, inputs, seed=0,
                                       max_new_tokens=args.smoke_tokens)
@@ -161,6 +169,7 @@ def main() -> int:
         "checks": checks,
         "args": {**vars(args), "out_dir": str(args.out_dir)},
         "environment": env,
+        "workload_sha256": workload["sha256"],
         "provenance": {
             "model_id": MODEL_ID,
             "requested_revision": args.revision,
@@ -177,7 +186,10 @@ def main() -> int:
         "report": report,
         "smoke": [{"first_divergence": row["first_divergence"], "token_ids": row["token_ids"]} for row in smoke],
     }
-    stem = args.out_dir / f"cuda_decode_validation_{args.dtype}"
+    suffix = "_v1" if args.backend == "cuda_v1" else ""
+    if args.prompt_set != "packaged":
+        suffix += "_extended"
+    stem = args.out_dir / f"cuda_decode_validation_{args.dtype}{suffix}"
     write_json(stem.with_suffix(".json"), result)
     markdown = _markdown(result)
     stem.with_suffix(".md").write_text(markdown)

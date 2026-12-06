@@ -14,7 +14,7 @@ def pytest_sessionstart(session):
 
 
 def _allowed_skip(report) -> bool:
-    # Hardware dependent: multi-GPU tests may skip on a single GPU machine. Every other skip is unexpected.
+    # Hardware-dependent: multi-GPU tests may skip on a single-GPU machine. Every other skip is unexpected.
     return "multi_gpu" in getattr(report, "keywords", {}) and torch.cuda.device_count() < 2
 
 
@@ -48,4 +48,3 @@ def tiny_model():
         tie_word_embeddings=True,
     )
     return Qwen3ForCausalLM(config).to(torch.bfloat16).eval()
-

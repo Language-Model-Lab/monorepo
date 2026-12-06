@@ -1,4 +1,4 @@
-// v0 batch-1 GEMV kernels for the decode path (K-PLAN-001, K-PLAN-002 stage 2).
+// v0 and v1 batch-1 GEMV kernels for the decode path (K-PLAN-001, K-PLAN-002 stage 2).
 // One thread per output row, scalar loads, FP32 accumulation. This is the correctness baseline: adjacent
 // threads read rows K bytes apart, so weight reads are uncoalesced and the kernels are deliberately slow.
 //
@@ -49,6 +49,43 @@ __global__ void gemv16_control_v0_kernel(const scalar_t* __restrict__ x, const s
     y[n] = static_cast<scalar_t>(out);
 }
 
+// v1: one warp per row, four rows per block. Aligned full chunks use 16-byte loads;
+// arbitrary row starts/storage offsets and final partial chunks use scalar loads.
+// No shared memory: activations are reused through the normal cache hierarchy.
+template <typename weight_t>
+struct alignas(16) WeightPack { weight_t values[16 / sizeof(weight_t)]; };
+
+template <typename scalar_t, typename weight_t, bool Quantized>
+__global__ void gemv_v1_kernel(const scalar_t* __restrict__ x, const weight_t* __restrict__ w,
+                                const float* __restrict__ scales, const float* __restrict__ bias,
+                                scalar_t* __restrict__ y, int64_t n_rows, int64_t k_cols) {
+    const int lane = threadIdx.x % 32;
+    const int64_t n = static_cast<int64_t>(blockIdx.x) * (blockDim.x / 32) + threadIdx.x / 32;
+    if (n >= n_rows) return;  // whole warp exits together
+    const weight_t* row = w + n * k_cols;
+    constexpr int pack = 16 / sizeof(weight_t);
+    const bool aligned = reinterpret_cast<uintptr_t>(row) % 16 == 0;
+    float acc = 0.0f;
+    for (int64_t k = static_cast<int64_t>(lane) * pack; k < k_cols; k += 32 * pack) {
+        if (aligned && k + pack <= k_cols) {
+            const auto chunk = *reinterpret_cast<const WeightPack<weight_t>*>(row + k);
+            #pragma unroll
+            for (int j = 0; j < pack; ++j)
+                acc += static_cast<float>(chunk.values[j]) * static_cast<float>(x[k + j]);
+        } else {
+            for (int j = 0; j < pack && k + j < k_cols; ++j)
+                acc += static_cast<float>(row[k + j]) * static_cast<float>(x[k + j]);
+        }
+    }
+    for (int offset = 16; offset > 0; offset /= 2)
+        acc += __shfl_down_sync(0xffffffff, acc, offset);
+    if (lane == 0) {
+        if constexpr (Quantized) acc *= scales[n];
+        if (bias != nullptr) acc += bias[n];
+        y[n] = static_cast<scalar_t>(acc);
+    }
+}
+
 void check_activation(const torch::Tensor& x) {
     TORCH_CHECK(x.is_cuda(), "x must be a CUDA tensor");
     TORCH_CHECK(x.scalar_type() == torch::kHalf || x.scalar_type() == torch::kBFloat16,
@@ -77,14 +114,15 @@ void check_row_vector(const torch::Tensor& v, const char* name, int64_t n_rows, 
     TORCH_CHECK(v.is_contiguous(), name, " must be contiguous");
 }
 
-unsigned int grid_for(int64_t n_rows) {
-    const int64_t blocks = (n_rows + kThreads - 1) / kThreads;
+unsigned int grid_for(int64_t n_rows, int rows_per_block = kThreads) {
+    const int64_t blocks = 1 + (n_rows - 1) / rows_per_block;
     TORCH_CHECK(blocks <= std::numeric_limits<int32_t>::max(), "N=", n_rows, " is too large");
     return static_cast<unsigned int>(blocks);
 }
 
 }  // namespace
 
+template <bool V1>
 torch::Tensor int8_gemv(const torch::Tensor& x, const torch::Tensor& qweight, const torch::Tensor& scales,
                         const std::optional<torch::Tensor>& bias) {
     check_activation(x);
@@ -97,14 +135,21 @@ torch::Tensor int8_gemv(const torch::Tensor& x, const torch::Tensor& qweight, co
     auto y = torch::empty({1, n_rows}, x.options());
     const auto stream = at::cuda::getCurrentCUDAStream();
     AT_DISPATCH_REDUCED_FLOATING_TYPES(x.scalar_type(), "int8_gemv_v0", [&] {
+        if constexpr (V1) {
+            gemv_v1_kernel<scalar_t, int8_t, true><<<grid_for(n_rows, kThreads / 32), kThreads, 0, stream>>>(
+                x.data_ptr<scalar_t>(), qweight.data_ptr<int8_t>(), scales.data_ptr<float>(),
+                bias.has_value() ? bias->data_ptr<float>() : nullptr, y.data_ptr<scalar_t>(), n_rows, x.size(1));
+        } else {
         int8_gemv_v0_kernel<scalar_t><<<grid_for(n_rows), kThreads, 0, stream>>>(
             x.data_ptr<scalar_t>(), qweight.data_ptr<int8_t>(), scales.data_ptr<float>(),
             bias.has_value() ? bias->data_ptr<float>() : nullptr, y.data_ptr<scalar_t>(), n_rows, x.size(1));
+        }
     });
     C10_CUDA_KERNEL_LAUNCH_CHECK();
     return y;
 }
 
+template <bool V1>
 torch::Tensor gemv_16bit_control(const torch::Tensor& x, const torch::Tensor& weight,
                                  const std::optional<torch::Tensor>& bias) {
     check_activation(x);
@@ -117,19 +162,29 @@ torch::Tensor gemv_16bit_control(const torch::Tensor& x, const torch::Tensor& we
     auto y = torch::empty({1, n_rows}, x.options());
     const auto stream = at::cuda::getCurrentCUDAStream();
     AT_DISPATCH_REDUCED_FLOATING_TYPES(x.scalar_type(), "gemv16_control_v0", [&] {
+        if constexpr (V1) {
+            gemv_v1_kernel<scalar_t, scalar_t, false><<<grid_for(n_rows, kThreads / 32), kThreads, 0, stream>>>(
+                x.data_ptr<scalar_t>(), weight.data_ptr<scalar_t>(), nullptr,
+                bias.has_value() ? bias->data_ptr<float>() : nullptr, y.data_ptr<scalar_t>(), n_rows, x.size(1));
+        } else {
         gemv16_control_v0_kernel<scalar_t><<<grid_for(n_rows), kThreads, 0, stream>>>(
             x.data_ptr<scalar_t>(), weight.data_ptr<scalar_t>(),
             bias.has_value() ? bias->data_ptr<float>() : nullptr, y.data_ptr<scalar_t>(), n_rows, x.size(1));
+        }
     });
     C10_CUDA_KERNEL_LAUNCH_CHECK();
     return y;
 }
 
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
-    m.def("int8_gemv", &int8_gemv,
+    m.def("int8_gemv_v1", &int8_gemv<true>, "v1 warp-per-row INT8 GEMV",
+          py::arg("x"), py::arg("qweight"), py::arg("scales"), py::arg("bias") = py::none());
+    m.def("gemv_16bit_control_v1", &gemv_16bit_control<true>, "v1 warp-per-row 16-bit control GEMV",
+          py::arg("x"), py::arg("weight"), py::arg("bias") = py::none());
+    m.def("int8_gemv", &int8_gemv<false>,
           "v0 INT8 GEMV: x [1, K] fp16/bf16, qweight [N, K] int8, scales [N] fp32, optional bias [N] fp32 -> [1, N]",
           py::arg("x"), py::arg("qweight"), py::arg("scales"), py::arg("bias") = py::none());
-    m.def("gemv_16bit_control", &gemv_16bit_control,
+    m.def("gemv_16bit_control", &gemv_16bit_control<false>,
           "v0 16-bit control GEMV: x [1, K], weight [N, K] of x's dtype, optional bias [N] fp32 -> [1, N]",
           py::arg("x"), py::arg("weight"), py::arg("bias") = py::none());
 }

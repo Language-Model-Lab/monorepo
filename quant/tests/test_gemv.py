@@ -12,7 +12,10 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from quant.gemv import gemv_16bit_control, int8_gemv
+from quant import gemv
+
+int8_gemv = gemv.int8_gemv
+gemv_16bit_control = gemv.gemv_16bit_control
 from quant.precision import ieee_fp32_matmul
 
 pytestmark = [pytest.mark.gpu, pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")]
@@ -29,6 +32,15 @@ U = 2.0**-24  # FP32 unit roundoff
 ACC_LIMIT = 1e36  # bound on the unscaled FP32 accumulator, far below the FP32 maximum (3.4e38)
 ADVERSARIAL = ["signed_extrema", "alternating_cancellation", "catastrophic_cancellation", "small_scales",
                "large_activations"]
+
+
+@pytest.fixture(autouse=True, params=["v0", "v1"])
+def kernel_version(request, monkeypatch):
+    import sys
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "int8_gemv", gemv.int8_gemv_v1 if request.param == "v1" else gemv.int8_gemv)
+    monkeypatch.setattr(module, "gemv_16bit_control", gemv.gemv_16bit_control_v1
+                        if request.param == "v1" else gemv.gemv_16bit_control)
 
 
 @pytest.fixture(autouse=True)
