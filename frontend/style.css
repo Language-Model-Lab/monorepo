@@ -333,13 +333,27 @@ input:focus-visible{
     text-align: left;
 }
  
-.generate-form input[type="number"]{
+.generate-form input[type="number"],
+.generate-form input[type="text"]{
     width: 90px;
     height: 20px;
     font-size: 1rem;
     padding: 4px 6px;
     border: 1px solid #aaa;
     border-radius: 4px;
+}
+
+.generate-form input[id^="sampling-seed-"] {
+    width: 19ch;
+    max-width: 100%;
+}
+
+.generate-form .field-error {
+    color: #9b2020;
+}
+
+.generate-form input[aria-invalid="true"] {
+    border-color: #9b2020;
 }
  
 .generate-form input[type="checkbox"]{

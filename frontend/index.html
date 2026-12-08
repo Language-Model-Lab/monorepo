@@ -32,7 +32,7 @@
         <div id="prompt">
             <p> Prompt: </p>
             <input type="text" id="prompt-input" name="prompt" placeholder="Enter a prompt...">
-            <button type="submit" form="generate-form" class="dark-button" id="run">Run Comparison</button>
+            <button type="button" class="dark-button" id="run">Run Comparison</button>
         </div>
 
         <!------------ SHARED ------------>
@@ -54,7 +54,7 @@
                 </div>
                 
                 <!-- Right Navigation Arrow -->
-                <button id="nextBtn" class="nav-arrow">&lt;=</button>
+                <button id="nextBtn" class="nav-arrow">=&gt;</button>
 
             </div>
         </div>
@@ -69,7 +69,7 @@
             <div id="model-1">
                 <div id="model-info-1" class="model-info">
                     <h1>Condition A</h1>
-                    <p>16-bit · no ablation</p>
+                    <p id="condition-a-summary">FP16 · pending run</p>
                 </div>
                 <p class="model-text" id="model-1-text"></p>
 
@@ -78,7 +78,7 @@
             <div id="model-2">
                 <div id="model-info-2" class="model-info">
                     <h1>Condition B</h1>
-                    <p>INT8 · 4 heads off · zero ablation</p>
+                    <p id="condition-b-summary">FP16 · pending run</p>
                 </div>
                 <p class="model-text" id="model-2-text"></p>
             </div>
@@ -109,6 +109,17 @@
                     <label>
                         <div class="tooltip-container">
                             ?
+                            <span class="tooltip-text">Model weight precision for Condition A. INT8 requires the backend INT8 pilot to be enabled.</span>
+                        </div>
+                        <h1>precision: </h1>
+                        <select name="precision1">
+                            <option value="fp16" selected>FP16 (16-bit)</option>
+                            <option value="int8" disabled>INT8 (v1)</option>
+                        </select>
+                    </label>
+                    <label>
+                        <div class="tooltip-container">
+                            ?
                             <span class="tooltip-text">The maximum number of tokens the model can generate. Model may go slightly above this limit to find a proper place to end sentences. [1 - 100]</span>
                         </div>
                         <h1>max_new_tokens: </h1><input type="number" step="1" name="max-token1" value="50" >
@@ -119,7 +130,13 @@
                             <span class="tooltip-text">Off: always picks the single most likely next token, so the output is the same each run. On: picks the next token at random from the model's probabilities, so the output can vary</span>
                         </div>
                         <h1>do_sample: </h1><input type="checkbox" name="do-sample1" >
-                    </label> 
+                    </label>
+                    <label>
+                        <span>Sampling seed</span>
+                        <input type="text" inputmode="numeric" id="sampling-seed-1" aria-describedby="sampling-seed-help-1 sampling-seed-1-error" disabled>
+                    </label>
+                    <small id="sampling-seed-help-1">Optional. Repeatable on the same execution path and device.</small>
+                    <small class="field-error" id="sampling-seed-1-error" aria-live="polite" hidden></small>
                     <label>
                         <div class="tooltip-container">
                             ?
@@ -164,6 +181,17 @@
                     <label>
                         <div class="tooltip-container">
                             ?
+                            <span class="tooltip-text">Model weight precision for Condition B. INT8 requires the backend INT8 pilot to be enabled.</span>
+                        </div>
+                        <h1>precision: </h1>
+                        <select name="precision2">
+                            <option value="fp16">FP16 (16-bit)</option>
+                            <option value="int8" disabled>INT8 (v1)</option>
+                        </select>
+                    </label>
+                    <label>
+                        <div class="tooltip-container">
+                            ?
                             <span class="tooltip-text">The maximum number of tokens the model can generate. Model may go slightly above this limit to find a proper place to end sentences. [1 - 100]</span>
                         </div>
                         <h1>max_new_tokens: </h1><input type="number" step="1" name="max-token2" value="50">
@@ -174,7 +202,13 @@
                             <span class="tooltip-text">Off: always picks the single most likely next token, so the output is the same each run. On: picks the next token at random from the model's probabilities, so the output can vary</span>
                         </div>
                         <h1>do_sample: </h1><input type="checkbox" name="do-sample2">
-                    </label> 
+                    </label>
+                    <label>
+                        <span>Sampling seed</span>
+                        <input type="text" inputmode="numeric" id="sampling-seed-2" aria-describedby="sampling-seed-help-2 sampling-seed-2-error" disabled>
+                    </label>
+                    <small id="sampling-seed-help-2">Optional. Repeatable on the same execution path and device.</small>
+                    <small class="field-error" id="sampling-seed-2-error" aria-live="polite" hidden></small>
                     <label>
                         <div class="tooltip-container">
                             ?
@@ -355,6 +389,12 @@
                         <!-- Display different input depending on intervention-->
                         <div id="intervention-display-a">
                             <div id="attention-info-a" class="horizontal-container">
+                                <label>
+                                    <span>Scale</span>
+                                    <input type="text" inputmode="decimal" id="attention-scale-a" value="0" aria-describedby="attention-scale-a-help attention-scale-a-error">
+                                </label>
+                                <small id="attention-scale-a-help">0 ablates. 1 leaves unchanged.</small>
+                                <small class="field-error" id="attention-scale-a-error" aria-live="polite" hidden></small>
                                 <div class="tooltip-container">
                                     ?
                                     <span class="tooltip-text">Choose which attention heads will be ablated in each chosen layer. Pick at least one.</span>
@@ -433,9 +473,15 @@
                                 <label><h1>Proportion: </h1><input type="number" step="0.01" min="0" max="1" name="proportion" value="0.65" ></label>
                                 <div class="tooltip-container">
                                     ?
-                                    <span class="tooltip-text">The seed for the random choice of units. The same seed zeroes the same units, so runs are repeatable [0 - 100]</span>
+                                    <span class="tooltip-text">The seed for the random choice of units. The same seed selects the same units, so runs are repeatable [0 - 100]</span>
                                 </div>
-                                <label><h1>Seed: </h1><input type="number" step="1" min="0" max="100" name="seed" value="42" ></label>
+                                <label><h1>Unit selection seed: </h1><input type="number" step="1" min="0" max="100" name="seed" value="42" ></label>
+                                <label>
+                                    <span>Scale</span>
+                                    <input type="text" inputmode="decimal" id="mlp-scale-a" value="0" aria-describedby="mlp-scale-a-help mlp-scale-a-error">
+                                </label>
+                                <small id="mlp-scale-a-help">0 ablates. 1 leaves unchanged.</small>
+                                <small class="field-error" id="mlp-scale-a-error" aria-live="polite" hidden></small>
                             </div>
                         </div>
                     </form>
@@ -582,6 +628,12 @@
                         <!-- Display different input depending on intervention-->
                         <div id="intervention-display">
                             <div id="attention-info-b" class="horizontal-container">
+                                <label>
+                                    <span>Scale</span>
+                                    <input type="text" inputmode="decimal" id="attention-scale-b" value="0" aria-describedby="attention-scale-b-help attention-scale-b-error">
+                                </label>
+                                <small id="attention-scale-b-help">0 ablates. 1 leaves unchanged.</small>
+                                <small class="field-error" id="attention-scale-b-error" aria-live="polite" hidden></small>
                                 <div class="tooltip-container">
                                     ?
                                     <span class="tooltip-text">Choose which attention heads will be ablated in each chosen layer. Pick at least one.</span>
@@ -660,9 +712,15 @@
                                 <label><h1>Proportion: </h1><input type="number" step="0.01" min="0" max="1" name="proportion" value="0.65"></label>
                                 <div class="tooltip-container">
                                     ?
-                                    <span class="tooltip-text">The seed for the random choice of units. The same seed zeroes the same units, so runs are repeatable [0 - 100]</span>
+                                    <span class="tooltip-text">The seed for the random choice of units. The same seed selects the same units, so runs are repeatable [0 - 100]</span>
                                 </div>
-                                <label><h1>Seed: </h1><input type="number" step="1" min="0" max="100" name="seed" value="42"></label>
+                                <label><h1>Unit selection seed: </h1><input type="number" step="1" min="0" max="100" name="seed" value="42"></label>
+                                <label>
+                                    <span>Scale</span>
+                                    <input type="text" inputmode="decimal" id="mlp-scale-b" value="0" aria-describedby="mlp-scale-b-help mlp-scale-b-error">
+                                </label>
+                                <small id="mlp-scale-b-help">0 ablates. 1 leaves unchanged.</small>
+                                <small class="field-error" id="mlp-scale-b-error" aria-live="polite" hidden></small>
                             </div>
                         </div>
                     </form>

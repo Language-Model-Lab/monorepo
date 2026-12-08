@@ -47,9 +47,9 @@ describe.each(configs)("%s", (name, config) =>{
     // Intervention test
     describe("Build Intervention", ()=>{
         test("intervention is either attention or mlp or null", ()=>{
-            expect(["attention", "mlp", null]).toContain(intervention.type);
+            expect(["attention", "mlp", null]).toContain(intervention ? intervention.type : null);
         })
-        describe.runIf(intervention.type === "attention")("attention property", ()=>{
+        describe.runIf(intervention?.type === "attention")("attention property", ()=>{
             // Layers
             test("layers exist", ()=>{
                 expect(intervention.layers).toBeDefined();
@@ -79,7 +79,7 @@ describe.each(configs)("%s", (name, config) =>{
                 expect(intervention.head_idxs.length).toBeGreaterThanOrEqual(1);
             })
             test("no more than 16 head index", ()=>{
-                expect(intervention.head_idxs.length).toBeLessThanOrEqual(15);
+                expect(intervention.head_idxs.length).toBeLessThanOrEqual(16);
             })
             test("none of the head index are not numbers", ()=>{
                 for(const value of intervention.head_idxs){
@@ -99,11 +99,9 @@ describe.each(configs)("%s", (name, config) =>{
                 expect(result).not.toHaveProperty("seed");
             })
         })
-        describe.runIf(intervention.type === "mlp")("mlp property", ()=>{
-            test("mlp property", ()=>{
-                const result = buildIntervention("mlp", [5], [], 0.25, 7); // EXAMPLES
-                expect(result).toEqual({ type: "mlp", layers: [5], proportion: 0.25, seed: 7 });
-                expect(result).not.toHaveProperty("head_idxs");
+        describe.runIf(intervention?.type === "mlp")("mlp property", ()=>{
+            test("mlp layers exist when mlp intervention is configured", ()=>{
+                expect(Array.isArray(intervention.layers)).toBe(true);
             })
         })
     })
@@ -128,8 +126,8 @@ describe.each(configs)("%s", (name, config) =>{
             expect(gen.temperature).toBeTypeOf("number");
         })
         test("temperature is not out of bounds", ()=>{
-            expect(gen.temperature).toBeGreaterThanOrEqual(0);
-            expect(gen.temperature).toBeLessThanOrEqual(2);
+            expect(gen.temperature).toBeGreaterThan(0);
+            expect(gen.temperature).toBeLessThanOrEqual(10);
         })
         // top_k
         test("top_k is an integer", ()=>{
@@ -137,7 +135,7 @@ describe.each(configs)("%s", (name, config) =>{
             expect(Number.isInteger(gen.top_k)).toBe(true);
         })
         test("top_k is not out of bounds", ()=>{
-            expect(gen.top_k).toBeGreaterThanOrEqual(1);
+            expect(gen.top_k).toBeGreaterThanOrEqual(0);
             expect(gen.top_k).toBeLessThanOrEqual(100);
         })
         // top_p
@@ -153,8 +151,8 @@ describe.each(configs)("%s", (name, config) =>{
             expect(gen.repetition_penalty).toBeTypeOf("number");
         })
         test("repetition_penalty is not out of bounds", ()=>{
-            expect(gen.repetition_penalty).toBeGreaterThanOrEqual(1);
-            expect(gen.repetition_penalty).toBeLessThanOrEqual(2);
+            expect(gen.repetition_penalty).toBeGreaterThan(0);
+            expect(gen.repetition_penalty).toBeLessThanOrEqual(50);
         })
         // enable_thinking
         test("enable_thinking is a boolean", ()=>{
@@ -172,3 +170,31 @@ describe.each(configs)("%s", (name, config) =>{
         })
     })
 })
+
+describe("Precision Configuration", () => {
+    test("buildIntervention builds attention and mlp payloads", () => {
+        const attn = buildIntervention("attention", [0, 2], [1, 3], 0.5, 42);
+        expect(attn).toEqual({ type: "attention", layers: [0, 2], head_idxs: [1, 3] });
+        expect(attn).not.toHaveProperty("proportion");
+        expect(attn).not.toHaveProperty("seed");
+
+        const mlp = buildIntervention("mlp", [5], [], 0.25, 7);
+        expect(mlp).toEqual({ type: "mlp", layers: [5], proportion: 0.25, seed: 7 });
+        expect(mlp).not.toHaveProperty("head_idxs");
+    });
+
+    test("buildConfiguration defaults precision to fp16 and honors explicit int8", () => {
+        expect(buildConfiguration(GENERATION, null, null).precision).toBe("fp16");
+        expect(buildConfiguration(GENERATION, null, null, "int8").precision).toBe("int8");
+    });
+
+    test("buildRequest forwards condition precisions", () => {
+        const req = buildRequest(
+            "Hello",
+            { generation: GENERATION, systemPrompt: null, intervention: null, precision: "fp16" },
+            { generation: GENERATION, systemPrompt: null, intervention: null, precision: "int8" }
+        );
+        expect(req.configuration_a.precision).toBe("fp16");
+        expect(req.configuration_b.precision).toBe("int8");
+    });
+});

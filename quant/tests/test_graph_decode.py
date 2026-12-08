@@ -189,3 +189,21 @@ def test_gqa_decode_rejects_invalid_cache_shape(shape, message):
     cache = q.new_empty(shape)
     with pytest.raises(RuntimeError, match=message):
         gqa_decode_attention(q, cache, cache.clone(), torch.tensor(1, device="cuda"))
+
+
+def test_scaled_mask_multiplication_matches_eager_scalar(tiny_model):
+    model = tiny_model.cuda().half()
+    masks = AblationMasks(model)
+    projection = model.model.layers[0].self_attn.o_proj
+    inputs = torch.randn((2, projection.in_features), device=model.device, dtype=model.dtype)
+    baseline = projection(inputs)
+    for scale in (0, 1, 0.1, -0.3, 1.25, 1e-4, 1e-6):
+        masks.set("head", 0, [0], scale=scale)
+        expected = inputs.clone()
+        expected[..., :masks.head_dim] *= scale
+        with masks.apply():
+            actual = projection(inputs)
+        assert torch.equal(actual, projection(expected))
+    masks.set("head", 0, [0], enabled=True)
+    with masks.apply():
+        assert torch.equal(projection(inputs), baseline)

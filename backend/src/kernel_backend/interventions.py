@@ -1,17 +1,18 @@
 import torch
 from kernel_backend.errors import InvalidLayerError, InvalidHeadError
 
-def add_head_scaling(model, head_indices: list[int], layer_idx: int, scale: float=0.0):
-    #Number of hidden layers
+def validate_layer(model, layer_idx: int):
     num_layers = model.config.num_hidden_layers
-    #Number of Query attention heads
-    num_heads = model.config.num_attention_heads
-
     if not 0 <= layer_idx < num_layers:
         raise InvalidLayerError(
             f"Layer index {layer_idx} is invalid. "
             f"Valid range is 0-{num_layers - 1}."
             )
+
+
+def validate_heads(model, layer_idx: int, head_indices: list[int]):
+    validate_layer(model, layer_idx)
+    num_heads = model.config.num_attention_heads
     for head_idx in head_indices:
         if not 0 <= head_idx < num_heads:
             raise InvalidHeadError(
@@ -19,6 +20,9 @@ def add_head_scaling(model, head_indices: list[int], layer_idx: int, scale: floa
                 f"Valid range is 0-{num_heads - 1}."
                 )
 
+
+def add_head_scaling(model, head_indices: list[int], layer_idx: int, scale: float=0.0):
+    validate_heads(model, layer_idx, head_indices)
     #Projection dimension per attention head
     head_dim = model.model.layers[layer_idx].self_attn.head_dim
 
@@ -44,22 +48,11 @@ def add_head_scaling(model, head_indices: list[int], layer_idx: int, scale: floa
     return handle, head_indices, layer_idx
 
 
-def add_mlp_scaling(model, layer_idx: int, proportion: float, seed: int=42, scale: float=0.0):
-    #Number of hidden layers
-    num_layers = model.config.num_hidden_layers
-
-    if not 0 <= layer_idx < num_layers:
-        raise InvalidLayerError(
-            f"Layer index {layer_idx} is invalid. "
-            f"Valid range is 0-{num_layers - 1}."
-            )
-    
+def select_mlp_units(model, layer_idx: int, proportion: float, seed: int):
+    validate_layer(model, layer_idx)
     if not 0 <= proportion <= 1.0:
         raise ValueError(f"Proportion must be between 0 and 1")
     
-    # MLP in layer layer_idx
-    mlp = model.model.layers[layer_idx].mlp
-
     num_units = model.config.intermediate_size
     num_scale = int(proportion * num_units)
 
@@ -68,10 +61,15 @@ def add_mlp_scaling(model, layer_idx: int, proportion: float, seed: int=42, scal
     generator.manual_seed(seed)
 
     # Pick 'num_scale' indexes for MLP units at random
-    indices = torch.randperm(
+    return torch.randperm(
         num_units,
         generator=generator
     )[:num_scale]
+
+
+def add_mlp_scaling(model, layer_idx: int, proportion: float, seed: int=42, scale: float=0.0):
+    indices = select_mlp_units(model, layer_idx, proportion, seed)
+    mlp = model.model.layers[layer_idx].mlp
 
     def scaling_hook(module, inputs):
         x = inputs[0].clone()
@@ -85,34 +83,21 @@ def add_mlp_scaling(model, layer_idx: int, proportion: float, seed: int=42, scal
 
 
 def add_head_noise(model, head_indices: list[int], layer_idx: int, sigma: float, seed: int=42):
-    #Number of hidden layers
-    num_layers = model.config.num_hidden_layers
-    #Number of Query attention heads
-    num_heads = model.config.num_attention_heads
-    
-    if not 0 <= layer_idx < num_layers:
-        raise InvalidLayerError(
-            f"Layer index {layer_idx} is invalid. "
-            f"Valid range is 0-{num_layers - 1}."
-            )
-    for head_idx in head_indices:
-        if not 0 <= head_idx < num_heads:
-            raise InvalidHeadError(
-                f"Attention head {head_idx} is invalid. "
-                f"Valid range is 0-{num_heads - 1}."
-                )
+    validate_heads(model, layer_idx, head_indices)
 
     #Projection dimension per attention head
     head_dim = model.model.layers[layer_idx].self_attn.head_dim
     # Load final attention module
     attention_dense = model.model.layers[layer_idx].self_attn.o_proj
 
-    # Set the RNG with the provided seed. Fresh noise sampled on each forward pass.
-    generator = torch.Generator(device=attention_dense.weight.device)
-    generator.manual_seed(seed)
+    # Lazy per-hook RNG seeded cleanly on the activation's device; works for nn.Linear and QuantizedLinear.
+    generator = None
 
     def head_noise_hook(module, inputs):
+        nonlocal generator
         x = inputs[0].clone()
+        if generator is None or generator.device != x.device:
+            generator = torch.Generator(device=x.device).manual_seed(seed)
 
         for head_idx in head_indices:
             #compute indices corresponding to specific head
@@ -130,40 +115,17 @@ def add_head_noise(model, head_indices: list[int], layer_idx: int, sigma: float,
 
 
 def add_mlp_noise(model, layer_idx: int, proportion: float, sigma: float, seed: int=42):
-    #Number of hidden layers
-    num_layers = model.config.num_hidden_layers
-
-    if not 0 <= layer_idx < num_layers:
-        raise InvalidLayerError(
-            f"Layer index {layer_idx} is invalid. "
-            f"Valid range is 0-{num_layers - 1}."
-            )
-    
-    if not 0 <= proportion <= 1.0:
-        raise ValueError(f"Proportion must be between 0 and 1")
-    
-    # MLP in layer layer_idx
+    indices = select_mlp_units(model, layer_idx, proportion, seed)
     mlp = model.model.layers[layer_idx].mlp
 
-    num_units = model.config.intermediate_size
-    num_selected = int(proportion * num_units)
-
-    # Seed RNG for selecting indexes
-    generator_idxs = torch.Generator()
-    generator_idxs.manual_seed(seed)
-
-    # Pick 'num_selected' indexes for MLP units at random
-    indices = torch.randperm(
-        num_units,
-        generator=generator_idxs
-    )[:num_selected]
-
-    # Seed RNG for selecting noise
-    generator_noise = torch.Generator(device=mlp.down_proj.weight.device)
-    generator_noise.manual_seed(seed+1)
+    # Lazy per-hook RNG seeded cleanly on the activation's device; works for nn.Linear and QuantizedLinear.
+    generator_noise = None
 
     def mlp_noise_hook(module, inputs):
+        nonlocal generator_noise
         x = inputs[0].clone()
+        if generator_noise is None or generator_noise.device != x.device:
+            generator_noise = torch.Generator(device=x.device).manual_seed(seed + 1)
         indices_device = indices.to(x.device)
         selected = x[..., indices_device]
         noise = torch.randn_like(selected, generator=generator_noise) * sigma

@@ -2,7 +2,10 @@ from typing import Annotated, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 class StrictModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+class Capabilities(StrictModel):
+    available_precisions: list[Literal["fp16", "int8"]]
 
 class GenerationSuccess(StrictModel):
     state: Literal["success"]
@@ -10,6 +13,13 @@ class GenerationSuccess(StrictModel):
     latency_ms: float
     num_generated_tokens: int
     tokens_per_second: float
+    precision: Literal["fp16", "int8"] | None = None
+    kernel: str | None = None
+    execution_mode: str | None = None
+    dtype: str | None = None
+    ttft_ms: float | None = None
+    first_text_ms: float | None = None
+    decode_tok_s: float | None = None
     
 class GenerationError(StrictModel):
     state: Literal["error"]
@@ -29,8 +39,10 @@ class ExperimentConfiguration(StrictModel):
     generation: GenerationSettings
     system_prompt: str | None = Field(default=None, max_length=500)
     intervention: InterventionSettings | None = None
+    precision: Literal["fp16", "int8"] = "fp16"
     
 class GenerationSettings(StrictModel):
+    seed: Annotated[int, Field(strict=True, ge=0, le=(1 << 53) - 1)] | None = None
     max_new_tokens: int = Field(default=50, ge=1, le=100)
     do_sample: bool = False
     temperature: float = Field(default=0.8, gt=0.0, le=10) 
@@ -62,15 +74,18 @@ class AttentionInterventionSettings(LayerInterventionSettings):
             raise ValueError("head_idxs must contain unique values.")
         return value
 
+InterventionScale = Annotated[float, Field(ge=-100.0, le=100.0)]
+
+
 class MLPScalingSettings(LayerInterventionSettings):
     type: Literal["mlp"]
     proportion: float = Field(default=0.25, ge=0.0, le=1.0)
     seed: int = 42
-    scale: float = 0.0
+    scale: InterventionScale = 0.0
 
 class AttentionScalingSettings(AttentionInterventionSettings):
     type: Literal["attention"]
-    scale: float = 0.0
+    scale: InterventionScale = 0.0
 
 class MLPNoiseSettings(LayerInterventionSettings):
     type: Literal["mlp_noise"]
@@ -104,6 +119,13 @@ class StreamSuccess(StrictModel):
     latency_ms: float
     num_generated_tokens: int
     tokens_per_second: float
+    precision: Literal["fp16", "int8"] | None = None
+    kernel: str | None = None
+    execution_mode: str | None = None
+    dtype: str | None = None
+    ttft_ms: float | None = None
+    first_text_ms: float | None = None
+    decode_tok_s: float | None = None
 
 class StreamError(StrictModel):
     type: Literal["error"] = "error"

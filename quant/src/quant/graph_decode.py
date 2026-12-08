@@ -1,6 +1,7 @@
 """Single-session Qwen3 decode with a static cache and graph-safe masks."""
 
 from contextlib import contextmanager
+from ctypes import c_float
 from types import MappingProxyType
 
 import torch
@@ -35,30 +36,32 @@ AttentionMaskInterface.register(_STATIC_ATTENTION, sdpa_mask)
 
 
 class AblationMasks:
-    """Mutable binary gates for query-head outputs, KV groups, and MLP channels."""
+    """Mutable gates for query-head outputs, KV groups, and MLP channels."""
 
     def __init__(self, model):
         self.model = model
         config = model.config
         self.head_dim = config.head_dim
-        device, dtype = model.device, model.dtype
+        device = model.device
         self.stream = torch.cuda.current_stream(device)
         self.gates = MappingProxyType({
-            kind: torch.ones((len(model.model.layers), width), device=device, dtype=dtype)
+            kind: torch.ones((len(model.model.layers), width), device=device, dtype=torch.float32)
             for kind, width in (("head", config.num_attention_heads * self.head_dim),
                                 ("kv", config.num_key_value_heads * self.head_dim),
                                 ("mlp", config.intermediate_size))
         })
 
-    def set(self, kind, layer, indices, *, enabled=False):
+    def set(self, kind, layer, indices, *, enabled=False, scale=None):
         self._check_stream()
         indices = tuple(indices)
         gate = self.gates[kind]
         width = 1 if kind == "mlp" else self.head_dim
         if not 0 <= layer < gate.shape[0] or any(not 0 <= i < gate.shape[1] // width for i in indices):
             raise IndexError("ablation layer or component out of range")
+        # Use the same FP32 rounding as activation multiplication, including overflow.
+        value = int(enabled) if scale is None else c_float(scale).value
         for index in indices:
-            gate[layer, index * width:(index + 1) * width].fill_(int(enabled))
+            gate[layer, index * width:(index + 1) * width].fill_(value)
 
     def reset(self):
         self._check_stream()
@@ -78,11 +81,11 @@ class AblationMasks:
                 kv = self.gates["kv"][i]
                 mlp = self.gates["mlp"][i]
                 handles.append(layer.self_attn.o_proj.register_forward_pre_hook(
-                    lambda _, args, gate=head: (args[0] * gate, *args[1:])))
+                    lambda _, args, gate=head: ((args[0] * gate).to(args[0].dtype), *args[1:])))
                 handles.append(layer.self_attn.v_proj.register_forward_hook(
-                    lambda _, args, output, gate=kv: output * gate))
+                    lambda _, args, output, gate=kv: (output * gate).to(output.dtype)))
                 handles.append(layer.mlp.down_proj.register_forward_pre_hook(
-                    lambda _, args, gate=mlp: (args[0] * gate, *args[1:])))
+                    lambda _, args, gate=mlp: ((args[0] * gate).to(args[0].dtype), *args[1:])))
             yield
         finally:
             for handle in handles:

@@ -48,6 +48,18 @@ uv run --locked --all-packages --all-groups python -m uvicorn kernel_backend.api
 Startup loads `Qwen/Qwen3-0.6B` and may download its tokenizer and model weights.
 Allow sufficient memory for the model. Device placement is selected automatically.
 
+Set the following environment variables before the same launch command. Both
+pilot profiles require a CUDA GPU that supports `cuda_v1`.
+
+| Profile | `KERNEL_BACKEND_INT8_PILOT` | `KERNEL_BACKEND_GRAPH_PILOT` |
+| --- | --- | --- |
+| Standard startup | Unset | Unset |
+| Matched eager baseline | `1` | Unset |
+| Graph pilot | `1` | `1` |
+
+Use the matched eager baseline to compare against the graph pilot with the same
+pinned models. Each condition reports the kernel and execution mode it used.
+
 ## Start the frontend
 
 The frontend is located in `frontend/` and consists of HTML, CSS, and JavaScript, using Vite as the development server. Node.js and npm are required.

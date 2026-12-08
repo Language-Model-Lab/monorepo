@@ -9,7 +9,8 @@ ExperimentConfiguration,
 MLPScalingSettings,
 AttentionScalingSettings,
 MLPNoiseSettings,
-AttentionNoiseSettings
+AttentionNoiseSettings,
+StreamSuccess
 )
 
 import pytest
@@ -427,3 +428,43 @@ def test_MLP_noise_intervention_discriminator():
         )
 
     assert isinstance(config.intervention, MLPNoiseSettings)
+
+
+def test_experiment_configuration_precision_defaults_and_validation():
+    default_cfg = ExperimentConfiguration(generation=GenerationSettings())
+    assert default_cfg.precision == "fp16"
+
+    int8_cfg = ExperimentConfiguration(generation=GenerationSettings(), precision="int8")
+    assert int8_cfg.precision == "int8"
+
+    with pytest.raises(ValidationError):
+        ExperimentConfiguration(generation=GenerationSettings(), precision="int4")
+
+
+def test_generation_and_stream_success_optional_runtime_metadata():
+    bare_stream = StreamSuccess(
+        condition="a",
+        latency_ms=10.0,
+        num_generated_tokens=5,
+        tokens_per_second=500.0,
+    )
+    assert bare_stream.model_dump(exclude_none=True) == {
+        "type": "success",
+        "condition": "a",
+        "latency_ms": 10.0,
+        "num_generated_tokens": 5,
+        "tokens_per_second": 500.0,
+    }
+
+    rich_gen = GenerationSuccess(
+        state="success",
+        text="ok",
+        latency_ms=10.0,
+        num_generated_tokens=5,
+        tokens_per_second=500.0,
+        precision="int8",
+        kernel="cuda_v1",
+        execution_mode="eager",
+    )
+    assert rich_gen.model_dump(exclude_none=True)["kernel"] == "cuda_v1"
+
