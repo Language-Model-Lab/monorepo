@@ -28,16 +28,16 @@
     <!------------ LEFT SIDE ------------>
     <div id="left-side">
 
+        <!------------ SHARED ------------>
+        <div id="shared">
+            <p>Dont know how it works? Click Here: <button id="helpBtn"> Simple Tutorial</button> <button id="start-tour">Start Tour</button></p>
+        </div>
+
         <!------------ PROMPT ------------>
         <div id="prompt">
             <p> Prompt: </p>
             <input type="text" id="prompt-input" name="prompt" placeholder="Enter a prompt...">
             <button type="button" class="dark-button" id="run">Run Comparison</button>
-        </div>
-
-        <!------------ SHARED ------------>
-        <div id="shared">
-            <p>Dont know how it works? Click Here: <button id="helpBtn"> Simple Tutorial</button> <button id="start-tour">Start Tour</button></p>
         </div>
 
         <!-- Your Main Tutorial Div (Hidden by default using styles or your existing setup) -->
@@ -63,6 +63,18 @@
         <div class="model-option">
             <button id="system-prompt">System Prompt</button>
         </div>
+
+        <!------------ SYSTEM PROMPT ------------>
+        <div id="system-prompt-display" class="horizontal-container">
+            <div>
+                <label><strong>System Prompt:</strong></label>
+                <input type="text" id="system-prompt1">
+            </div>
+            <div>
+                <label><strong>System Prompt:</strong></label>
+                <input type="text" id="system-prompt2">
+            </div>
+        </div>
         
         <!------------ MODEL ------------>
         <div id="model" class="horizontal-container">
@@ -83,19 +95,6 @@
                 <p class="model-text" id="model-2-text"></p>
             </div>
         </div>
-
-        <!------------ SYSTEM PROMPT ------------>
-        <div id="system-prompt-display" class="horizontal-container">
-            <div>
-                <label><strong>System Prompt:</strong></label>
-                <input type="text" id="system-prompt1">
-            </div>
-            <div>
-                <label><strong>System Prompt:</strong></label>
-                <input type="text" id="system-prompt2">
-            </div>
-        </div>
-
 
         <!------------ MODEL RESET BUTTON ------------>
         <div class="horizontal-container" id="model-reset">
@@ -256,20 +255,22 @@
                         <h1>Intervention</h1>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Ablate MLP units or attention heads in specific layers. Check box to enable, uncheck to disable.</span>
+                            <span class="tooltip-text">Scale or add noise to MLP units or attention heads in specific layers. Check box to enable, uncheck to disable.</span>
                         </div>
                         <input type="checkbox" id="intervention-toggle-a">
                     </div>
                     <form class="generate-form">
                         <div class="horizontal-container">
-                            <button type="button" id="attention-a">Attention</button>
-                            <button type="button" id="mlp-a">MLP</button>
+                            <button type="button" id="attention-a">Attention Scaling</button>
+                            <button type="button" id="mlp-a">MLP Scaling</button>
+                            <button type="button" id="attention-noise-a">Attention Noise</button>
+                            <button type="button" id="mlp-noise-a">MLP Noise</button>
                         </div>
                         <!-- Intervention layers -->
                         <div class="horizontal-container">
                             <div class="tooltip-container">
                                 ?
-                                <span class="tooltip-text">Choose the layers in which attention heads or MLP units will be ablated. There are 28 layers indexed [0-27]. Each layer has 16 attention heads indexed [0-15] and 3072 MLP units. Layer 0 is closest to the input. Unchecked layers run unmodified.</span>
+                                <span class="tooltip-text">Choose the layers in which you want to modify attention heads or MLP units. There are 28 layers indexed [0-27]. Each layer has 16 attention heads indexed [0-15] and 3072 MLP units. Layer 0 is closest to the input. Unchecked layers run unmodified.</span>
                             </div>
                             <h1>Layers: </h1>
                             <div class="layers1">
@@ -389,15 +390,9 @@
                         <!-- Display different input depending on intervention-->
                         <div id="intervention-display-a">
                             <div id="attention-info-a" class="horizontal-container">
-                                <label>
-                                    <span>Scale</span>
-                                    <input type="text" inputmode="decimal" id="attention-scale-a" value="0" aria-describedby="attention-scale-a-help attention-scale-a-error">
-                                </label>
-                                <small id="attention-scale-a-help">0 ablates. 1 leaves unchanged.</small>
-                                <small class="field-error" id="attention-scale-a-error" aria-live="polite" hidden></small>
                                 <div class="tooltip-container">
                                     ?
-                                    <span class="tooltip-text">Choose which attention heads will be ablated in each chosen layer. Pick at least one.</span>
+                                    <span class="tooltip-text">Choose which attention heads to intervene in each chosen layer. Each layer has 16 attention heads.</span>
                                 </div>
                                 <h1>Head Index: </h1>
                                 <div class="idxs1" >
@@ -464,24 +459,104 @@
                                     <label><h1>15</h1></label>
                                     <input type="checkbox" name="head-idxs15" >
                                 </div>
+                                <div id="attention-scale-controls-a" class="horizontal-container intervention-parameters">
+                                    <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">Choose a multiplicative scaling factor [-100, 100].<br>
+                                        For a scaling factor x:<br>
+                                        x &lt; 0 reverses the activation sign,<br>
+                                        x = 0 ablates the activation,<br>
+                                        0 &lt; x &lt; 1 attenuates the activation,<br>
+                                        x = 1 leaves the activation unchanged,<br>
+                                        x &gt; 1 amplifies the activation.
+                                    </span>
+                                    </div>
+                                    <label>
+                                        <span>Scale</span>
+                                        <input type="text" inputmode="decimal"
+                                            id="attention-scale-a" value="0"
+                                            aria-describedby="attention-scale-a-help attention-scale-a-error">
+                                    </label>
+                                    <small class="field-error" id="attention-scale-a-error"
+                                        aria-live="polite" hidden></small>
+                                </div>
+
+                                <div id="attention-noise-controls-a" class="horizontal-container intervention-parameters">
+                                    <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">
+                                        Noise is sampled from a normal distribution with mean zero and standard deviation equal to this parameter. 
+                                        Larger values produce stronger perturbations.
+                                    </span>
+                                    </div>
+                                    <label>
+                                        <span>Noise strength</span>
+                                        <input type="number" min="0" step="0.01"
+                                            id="attention-sigma-a" value="0.1">
+                                    </label>
+                                    </label>
+                                    <div class="tooltip-container">
+                                        ?
+                                        <span class="tooltip-text">
+                                            Random seed used to generate the noise perturbations.
+                                        </span>
+                                    </div>
+                                    <label>
+                                        <h1>Noise seed: </h1>
+                                        <input type="number" step="1" min="0" max="100"
+                                            id="attention-noise-seed-a" value="42">
+                                    </label>
+                                </div>
                             </div>
                             <div id="mlp-info-a" class="horizontal-container">
                                 <div class="tooltip-container">
                                     ?
-                                    <span class="tooltip-text">Proportion of MLP hidden units ablated in each chosen layer. The specific units are picked at random using the chosen random seed. [0 - 1]</span>
+                                    <span class="tooltip-text">Proportion of MLP hidden units selected in each chosen layer. The specific units are picked at random using the chosen random seed. [0 - 1]</span>
                                 </div>
                                 <label><h1>Proportion: </h1><input type="number" step="0.01" min="0" max="1" name="proportion" value="0.65" ></label>
                                 <div class="tooltip-container">
                                     ?
-                                    <span class="tooltip-text">The seed for the random choice of units. The same seed selects the same units, so runs are repeatable [0 - 100]</span>
+                                    <span class="tooltip-text">The seed for the random choice of units. The same seed selects the same units, so runs are repeatable [0 - 100]<br>
+                                    If 'MLP noise' is selected, this also controls random noise generation.
+                                    </span>
                                 </div>
-                                <label><h1>Unit selection seed: </h1><input type="number" step="1" min="0" max="100" name="seed" value="42" ></label>
-                                <label>
-                                    <span>Scale</span>
-                                    <input type="text" inputmode="decimal" id="mlp-scale-a" value="0" aria-describedby="mlp-scale-a-help mlp-scale-a-error">
-                                </label>
-                                <small id="mlp-scale-a-help">0 ablates. 1 leaves unchanged.</small>
-                                <small class="field-error" id="mlp-scale-a-error" aria-live="polite" hidden></small>
+                                <label><h1>Random seed: </h1><input type="number" step="1" min="0" max="100" name="seed" value="42" ></label>
+                                <div id="mlp-scale-controls-a" class="horizontal-container intervention-parameters">
+                                    <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">Choose a multiplicative scaling factor [-100, 100].<br>
+                                        For a scaling factor x:<br>
+                                        x &lt; 0 reverses the activation sign,<br>
+                                        x = 0 ablates the activation,<br>
+                                        0 &lt; x &lt; 1 attenuates the activation,<br>
+                                        x = 1 leaves the activation unchanged,<br>
+                                        x &gt; 1 amplifies the activation.
+                                    </span>
+                                    </div>
+                                    <label>
+                                        <span><h1>Scale</h1></span>
+                                        <input type="text" inputmode="decimal"
+                                            id="mlp-scale-a" value="0"
+                                            aria-describedby="mlp-scale-a-help mlp-scale-a-error">
+                                    </label>
+                                    <small class="field-error" id="mlp-scale-a-error"
+                                        aria-live="polite" hidden></small>
+                                </div>
+                                <div id="mlp-noise-controls-a" class="horizontal-container">
+                                    <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">
+                                        Noise is sampled from a normal distribution with mean zero and standard deviation equal to this parameter. 
+                                        Larger values produce stronger perturbations.  
+                                    </span>
+                                    </div>
+                                    <label>
+                                        <span>Noise strength</span>
+                                        <input type="number" min="0" step="0.01"
+                                            id="mlp-sigma-a" value="0.1">
+                                    </label>
+                                    </label>
+                                </div>
                             </div>
                         </div>
                     </form>
@@ -495,20 +570,22 @@
                         <h1>Intervention</h1>
                         <div class="tooltip-container">
                             ?
-                            <span class="tooltip-text">Ablate MLP units or attention heads in specific layers. Check box to enable, uncheck to disable.</span>
+                            <span class="tooltip-text">Scale or add noise to MLP units or attention heads in specific layers. Check box to enable, uncheck to disable.</span>
                         </div>
                         <input type="checkbox" id="intervention-toggle-b">
                     </div>
                     <form class="generate-form">
                         <div class="horizontal-container">
-                            <button type="button" id="attention-b">Attention</button>
-                            <button type="button" id="mlp-b">MLP</button>
+                            <button type="button" id="attention-b">Attention Scaling</button>
+                            <button type="button" id="mlp-b">MLP Scaling</button>
+                            <button type="button" id="attention-noise-b">Attention Noise</button>
+                            <button type="button" id="mlp-noise-b">MLP Noise</button>
                         </div>
                         <!-- Intervention layers -->
                         <div class="horizontal-container">
                             <div class="tooltip-container">
                                 ?
-                                <span class="tooltip-text">Choose the layers in which attention heads or MLP units will be ablated. There are 28 layers indexed [0-27]. Each layer has 16 attention heads indexed [0-15] and 3072 MLP units. Layer 0 is closest to the input. Unchecked layers run unmodified.</span>
+                                <span class="tooltip-text">Choose the layers in which you want to modify attention heads or MLP units. There are 28 layers indexed [0-27]. Each layer has 16 attention heads indexed [0-15] and 3072 MLP units. Layer 0 is closest to the input. Unchecked layers run unmodified.</span>
                             </div>
                             <h1>Layers: </h1>
                             <div class="layers2">
@@ -626,17 +703,11 @@
                         </div>
 
                         <!-- Display different input depending on intervention-->
-                        <div id="intervention-display">
+                        <div id="intervention-display-b">
                             <div id="attention-info-b" class="horizontal-container">
-                                <label>
-                                    <span>Scale</span>
-                                    <input type="text" inputmode="decimal" id="attention-scale-b" value="0" aria-describedby="attention-scale-b-help attention-scale-b-error">
-                                </label>
-                                <small id="attention-scale-b-help">0 ablates. 1 leaves unchanged.</small>
-                                <small class="field-error" id="attention-scale-b-error" aria-live="polite" hidden></small>
                                 <div class="tooltip-container">
                                     ?
-                                    <span class="tooltip-text">Choose which attention heads will be ablated in each chosen layer. Pick at least one.</span>
+                                    <span class="tooltip-text">Choose which attention heads to intervene in each chosen layer. Each layer has 16 attention heads.</span>
                                 </div>
                                 <h1>Head Index: </h1>
                                 <div class="idxs2" >
@@ -703,24 +774,101 @@
                                     <label><h1>15</h1></label>
                                     <input type="checkbox" name="head-idxs15">
                                 </div>
+                                <div id="attention-scale-controls-b" class="horizontal-container intervention-parameters">
+                                    <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">Choose a multiplicative scaling factor [-100, 100].<br>
+                                        For a scaling factor x:<br>
+                                        x &lt; 0 reverses the activation sign,<br>
+                                        x = 0 ablates the activation,<br>
+                                        0 &lt; x &lt; 1 attenuates the activation,<br>
+                                        x = 1 leaves the activation unchanged,<br>
+                                        x &gt; 1 amplifies the activation.
+                                    </span>
+                                    </div>
+                                    <label>
+                                        <span>Scale</span>
+                                        <input type="text" inputmode="decimal" id="attention-scale-b" value="0" 
+                                            aria-describedby="attention-scale-b-help attention-scale-b-error">
+                                    </label>
+                                    <small class="field-error" id="attention-scale-b-error" aria-live="polite" hidden></small>
+                                </div>
+                                <div id="attention-noise-controls-b" class="horizontal-container intervention-parameters">
+                                    <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">
+                                        Noise is sampled from a normal distribution with mean zero and standard deviation equal to this parameter. 
+                                        Larger values produce stronger perturbations.
+                                    </span>
+                                    </div>
+                                    <label>
+                                        <span>Noise strength</span>
+                                        <input type="number" min="0" step="0.01"
+                                            id="attention-sigma-b" value="0.1">
+                                    </label>
+                                    </label>
+                                    <div class="tooltip-container">
+                                        ?
+                                        <span class="tooltip-text">
+                                            Random seed used to generate the noise perturbations.
+                                        </span>
+                                    </div>
+                                    <label>
+                                        <h1>Noise seed: </h1>
+                                        <input type="number" step="1" min="0" max="100"
+                                            id="attention-noise-seed-b" value="42">
+                                    </label>
+                                </div>
                             </div>
                             <div id="mlp-info-b" class="horizontal-container">
                                 <div class="tooltip-container">
                                     ?
-                                    <span class="tooltip-text">Proportion of MLP hidden units ablated in each chosen layer. The specific units are picked at random using the chosen random seed. [0 - 1]</span>
+                                    <span class="tooltip-text">Proportion of MLP hidden units selected in each chosen layer. The specific units are picked at random using the chosen random seed. [0 - 1]</span>
                                 </div>
                                 <label><h1>Proportion: </h1><input type="number" step="0.01" min="0" max="1" name="proportion" value="0.65"></label>
                                 <div class="tooltip-container">
                                     ?
-                                    <span class="tooltip-text">The seed for the random choice of units. The same seed selects the same units, so runs are repeatable [0 - 100]</span>
+                                    <span class="tooltip-text">The seed for the random choice of units. The same seed selects the same units, so runs are repeatable [0 - 100]<br>
+                                    If 'MLP noise' is selected, this also controls random noise generation.
+                                    </span>
                                 </div>
-                                <label><h1>Unit selection seed: </h1><input type="number" step="1" min="0" max="100" name="seed" value="42"></label>
-                                <label>
-                                    <span>Scale</span>
-                                    <input type="text" inputmode="decimal" id="mlp-scale-b" value="0" aria-describedby="mlp-scale-b-help mlp-scale-b-error">
-                                </label>
-                                <small id="mlp-scale-b-help">0 ablates. 1 leaves unchanged.</small>
-                                <small class="field-error" id="mlp-scale-b-error" aria-live="polite" hidden></small>
+                                <label><h1>Random seed: </h1><input type="number" step="1" min="0" max="100" name="seed" value="42" ></label>
+                                <div id="mlp-scale-controls-b" class="horizontal-container intervention-parameters">
+                                    <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">Choose a multiplicative scaling factor [-100, 100].<br>
+                                        For a scaling factor x:<br>
+                                        x &lt; 0 reverses the activation sign,<br>
+                                        x = 0 ablates the activation,<br>
+                                        0 &lt; x &lt; 1 attenuates the activation,<br>
+                                        x = 1 leaves the activation unchanged,<br>
+                                        x &gt; 1 amplifies the activation.
+                                    </span>
+                                    </div>
+                                    <label>
+                                        <span><h1>Scale</h1></span>
+                                        <input type="text" inputmode="decimal"
+                                            id="mlp-scale-b" value="0"
+                                            aria-describedby="mlp-scale-b-help mlp-scale-b-error">
+                                    </label>
+                                    <small class="field-error" id="mlp-scale-b-error"
+                                        aria-live="polite" hidden></small>
+                                </div>
+                                <div id="mlp-noise-controls-b" class="horizontal-container">
+                                    <div class="tooltip-container">
+                                    ?
+                                    <span class="tooltip-text">
+                                        Noise is sampled from a normal distribution with mean zero and standard deviation equal to this parameter. 
+                                        Larger values produce stronger perturbations.  
+                                    </span>
+                                    </div>
+                                    <label>
+                                        <span>Noise strength</span>
+                                        <input type="number" min="0" step="0.01"
+                                            id="mlp-sigma-b" value="0.1">
+                                    </label>
+                                    </label>
+                                </div>
                             </div>
                         </div>
                     </form>

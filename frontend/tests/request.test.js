@@ -173,12 +173,23 @@ describe.each(configs)("%s", (name, config) =>{
 
 describe("Precision Configuration", () => {
     test("buildIntervention builds attention and mlp payloads", () => {
-        const attn = buildIntervention("attention", [0, 2], [1, 3], 0.5, 42);
+        const attn = buildIntervention({
+            type: "attention",
+            layers: [0, 2],
+            headIdxs: [1, 3],
+        });
+
         expect(attn).toEqual({ type: "attention", layers: [0, 2], head_idxs: [1, 3] });
         expect(attn).not.toHaveProperty("proportion");
         expect(attn).not.toHaveProperty("seed");
 
-        const mlp = buildIntervention("mlp", [5], [], 0.25, 7);
+        const mlp = buildIntervention({
+            type: "mlp",
+            layers: [5],
+            proportion: 0.25,
+            selectionSeed: 7,
+        });
+
         expect(mlp).toEqual({ type: "mlp", layers: [5], proportion: 0.25, seed: 7 });
         expect(mlp).not.toHaveProperty("head_idxs");
     });

@@ -130,6 +130,7 @@ reset1.addEventListener('click', function(){
     document.querySelectorAll('.idxs1 input').forEach((i) => {
         i.checked = false;
     })
+    selectInterventionA("attention");
     setConditionSummary("a", precision1.value, null, "pending", null);
 })
 
@@ -158,6 +159,7 @@ reset2.addEventListener('click', function(){
     document.querySelectorAll('.idxs2 input').forEach((i) => {
         i.checked = false;
     })
+    selectInterventionB("attention");
     setConditionSummary("b", precision2.value, null, "pending", null);
 })
 
@@ -282,6 +284,10 @@ systemPrompt.addEventListener('click', function(){
 // TOGGLE INTERVENTION VISIBILITY
 const interventionToggleA = document.getElementById("intervention-toggle-a");
 const interventionVisibilityA = document.querySelector('#intervention-a .generate-form');
+
+// Initialize visibility based on checkbox state
+interventionVisibilityA.style.display = interventionToggleA.checked ? "" : "none";
+
 interventionToggleA.addEventListener('change', function(){
     if (!interventionToggleA.checked) {
         clearFieldError(experimentFields.a.attention);
@@ -297,6 +303,10 @@ interventionToggleA.addEventListener('change', function(){
 
 const interventionToggleB = document.getElementById("intervention-toggle-b");
 const interventionVisibilityB = document.querySelector('#intervention-b .generate-form');
+
+// Initialize visibility based on checkbox state
+interventionVisibilityB.style.display = interventionToggleB.checked ? "" : "none";
+
 interventionToggleB.addEventListener('change', function(){
     if (!interventionToggleB.checked) {
         clearFieldError(experimentFields.b.attention);
@@ -317,6 +327,8 @@ const mlp_A_Display = document.getElementById("mlp-info-a");
 
 const attention_a = document.getElementById("attention-a");
 const mlp_a = document.getElementById("mlp-a");
+const attention_noise_a = document.getElementById("attention-noise-a");
+const mlp_noise_a = document.getElementById("mlp-noise-a");
 
 const intervention_B_Display = document.getElementById("intervention-display-b");
 const attention_B_Display = document.getElementById("attention-info-b");
@@ -324,10 +336,31 @@ const mlp_B_Display = document.getElementById("mlp-info-b");
 
 const attention_b = document.getElementById("attention-b");
 const mlp_b = document.getElementById("mlp-b");
+const attention_noise_b = document.getElementById("attention-noise-b");
+const mlp_noise_b = document.getElementById("mlp-noise-b");
+
+//References for scaling and noise controls A
+const attention_A_Scale = document.getElementById("attention-scale-controls-a");
+const attention_A_Noise = document.getElementById("attention-noise-controls-a");
+const mlp_A_Scale = document.getElementById("mlp-scale-controls-a");
+const mlp_A_Noise = document.getElementById("mlp-noise-controls-a");
+
+//References for scaling and noise controls B
+const attention_B_Scale = document.getElementById("attention-scale-controls-b");
+const attention_B_Noise = document.getElementById("attention-noise-controls-b");
+const mlp_B_Scale = document.getElementById("mlp-scale-controls-b");
+const mlp_B_Noise = document.getElementById("mlp-noise-controls-b");
 
 // Hides mlpDisplay
 mlp_A_Display.style.display = 'none';
 mlp_B_Display.style.display = 'none';
+
+// Hide noise controls by default
+attention_A_Noise.style.display = 'none';
+mlp_A_Noise.style.display = 'none';
+
+attention_B_Noise.style.display = 'none';
+mlp_B_Noise.style.display = 'none';
 
 // Toggle
 let type_A = "attention";
@@ -340,49 +373,141 @@ attention_a.style.color = "#dcdad4";
 attention_b.style.backgroundColor = "black";
 attention_b.style.color = "#dcdad4";
 
+// A-side intervention selection helper
+function selectInterventionA(type) {
+    type_A = type;
+
+    console.log("Selected intervention:", type_A);
+
+    // Button highlighting
+    const buttons = [
+        [attention_a, "attention"],
+        [mlp_a, "mlp"],
+        [attention_noise_a, "attention_noise"],
+        [mlp_noise_a, "mlp_noise"]
+    ];
+
+    for (const [button, buttonType] of buttons) {
+        const selected = type_A === buttonType;
+
+        button.style.backgroundColor = selected ? "black" : "";
+        button.style.color = selected ? "#dcdad4" : "black";
+    }
+
+    // Determine target and mechanism
+    const isAttention = type_A === "attention"
+                     || type_A === "attention_noise";
+
+    const isNoise = type_A === "attention_noise"
+                 || type_A === "mlp_noise";
+
+    console.log("isAttention:", isAttention, "isNoise:", isNoise);
+
+    // Toggle target panels
+    attention_A_Display.style.display = isAttention ? "" : "none";
+    mlp_A_Display.style.display = isAttention ? "none" : "";
+
+    // Toggle mechanism-specific controls
+    attention_A_Scale.style.display = isNoise ? "none" : "";
+    attention_A_Noise.style.display = isNoise ? "" : "none";
+
+    mlp_A_Scale.style.display = isNoise ? "none" : "";
+    mlp_A_Noise.style.display = isNoise ? "" : "none";
+
+    // Clear validation errors for inactive scaling inputs
+    if (type_A !== "attention") {
+        clearFieldError(experimentFields.a.attention);
+    }
+
+    if (type_A !== "mlp") {
+        clearFieldError(experimentFields.a.mlp);
+    }
+}
+
+//A-side event listeners
 attention_a.addEventListener('click', function(){
-    clearFieldError(experimentFields.a.mlp);
-    attention_a.style.backgroundColor = "black";
-    attention_a.style.color = "#dcdad4";
-    mlp_a.style.backgroundColor = "";
-    mlp_a.style.color = "black";
-    type_A = "attention";
-    mlp_A_Display.style.display = "none";
-    attention_A_Display.style.display = "";
-})
+    selectInterventionA("attention");
+});
 
 mlp_a.addEventListener('click', function(){
-    clearFieldError(experimentFields.a.attention);
-    mlp_a.style.backgroundColor = "black";
-    mlp_a.style.color = "#dcdad4";
-    attention_a.style.backgroundColor = "#dcdad4";
-    attention_a.style.color = "black";
-    type_A = "mlp";
-    mlp_A_Display.style.display = "";
-    attention_A_Display.style.display = "none";
-})
+    selectInterventionA("mlp");
+});
 
+attention_noise_a.addEventListener('click', function(){
+    selectInterventionA("attention_noise");
+});
+
+mlp_noise_a.addEventListener('click', function(){
+    selectInterventionA("mlp_noise");
+});
+
+// B-side intervention selection helper
+function selectInterventionB(type) {
+    type_B = type;
+
+    console.log("Selected intervention:", type_B);
+
+    // Button highlighting
+    const buttons = [
+        [attention_b, "attention"],
+        [mlp_b, "mlp"],
+        [attention_noise_b, "attention_noise"],
+        [mlp_noise_b, "mlp_noise"]
+    ];
+
+    for (const [button, buttonType] of buttons) {
+        const selected = type_B === buttonType;
+
+        button.style.backgroundColor = selected ? "black" : "";
+        button.style.color = selected ? "#dcdad4" : "black";
+    }
+
+    // Determine target and mechanism
+    const isAttention = type_B === "attention"
+                     || type_B === "attention_noise";
+
+    const isNoise = type_B === "attention_noise"
+                 || type_B === "mlp_noise";
+
+    console.log("isAttention:", isAttention, "isNoise:", isNoise);
+
+    // Toggle target panels
+    attention_B_Display.style.display = isAttention ? "" : "none";
+    mlp_B_Display.style.display = isAttention ? "none" : "";
+
+    // Toggle mechanism-specific controls
+    attention_B_Scale.style.display = isNoise ? "none" : "";
+    attention_B_Noise.style.display = isNoise ? "" : "none";
+
+    mlp_B_Scale.style.display = isNoise ? "none" : "";
+    mlp_B_Noise.style.display = isNoise ? "" : "none";
+
+    // Clear validation errors for inactive scaling inputs
+    if (type_B !== "attention") {
+        clearFieldError(experimentFields.b.attention);
+    }
+
+    if (type_B !== "mlp") {
+        clearFieldError(experimentFields.b.mlp);
+    }
+}
+
+//B-side event listeners
 attention_b.addEventListener('click', function(){
-    clearFieldError(experimentFields.b.mlp);
-    attention_b.style.backgroundColor = "black";
-    attention_b.style.color = "#dcdad4";
-    mlp_b.style.backgroundColor = "";
-    mlp_b.style.color = "black";
-    type_B = "attention";
-    mlp_B_Display.style.display = "none";
-    attention_B_Display.style.display = "";
-})
+    selectInterventionB("attention");
+});
 
 mlp_b.addEventListener('click', function(){
-    clearFieldError(experimentFields.b.attention);
-    mlp_b.style.backgroundColor = "black";
-    mlp_b.style.color = "#dcdad4";
-    attention_b.style.backgroundColor = "#dcdad4";
-    attention_b.style.color = "black";
-    type_B = "mlp";
-    mlp_B_Display.style.display = "";
-    attention_B_Display.style.display = "none";
-})
+    selectInterventionB("mlp");
+});
+
+attention_noise_b.addEventListener('click', function(){
+    selectInterventionB("attention_noise");
+});
+
+mlp_noise_b.addEventListener('click', function(){
+    selectInterventionB("mlp_noise");
+});
 
 const experimentFields = Object.fromEntries(["a", "b"].map((condition, index) => [
     condition,
@@ -411,6 +536,16 @@ function resetExperimentFields(condition) {
     seed.disabled = true;
     attention.value = mlp.value = "0";
     [seed, attention, mlp].forEach(clearFieldError);
+
+    // Reset noise parameters
+    for (const id of [
+        `attention-sigma-${condition}`,
+        `attention-noise-seed-${condition}`,
+        `mlp-sigma-${condition}`,
+    ]) {
+        const input = document.getElementById(id);
+        input.value = input.defaultValue;
+    }
 }
 
 for (const [condition, checkbox] of [["a", do_sample1], ["b", do_sample2]]) {
@@ -471,16 +606,28 @@ function readGeneration(form, n) {
 }
 
 // Reads one intervention box. Returns null when its toggle is off
-function readIntervention(type, layerClass, headClass, mlpId, scale) {
+function readIntervention(type, layerClass, headClass, mlpId, scale, condition) {
     const box = document.getElementById(mlpId);
-    return buildIntervention(
+
+    const parameters = {
         type,
-        readChecked(layerClass, "layer"),
-        readChecked(headClass, "head-idxs"),
-        parseFloat(box.querySelector('[name="proportion"]').value),
-        parseInt(box.querySelector('[name="seed"]').value),
-        scale
-    );
+        layers: readChecked(layerClass, "layer"),
+        headIdxs: readChecked(headClass, "head-idxs"),
+        proportion: parseFloat(box.querySelector('[name="proportion"]').value),
+        selectionSeed: parseInt(box.querySelector('[name="seed"]').value),
+        scale,
+    };
+
+    if (type === "attention_noise") {
+        parameters.sigma = document.getElementById(`attention-sigma-${condition}`).valueAsNumber;
+        parameters.noiseSeed = document.getElementById(`attention-noise-seed-${condition}`).valueAsNumber;
+    }
+
+    if (type === "mlp_noise") {
+        parameters.sigma = document.getElementById(`mlp-sigma-${condition}`).valueAsNumber;
+    }
+
+    return buildIntervention(parameters);
 }
 
 // RUN FUNCTIONS
@@ -528,6 +675,13 @@ run.addEventListener("click", async function(){
             ["seed", sample.checked, fields.seed, parseSamplingSeed],
             ["scale", intervention.checked, fields[type], parseScale],
         ]) {
+            // Noise interventions do not have a scale field
+            if (key === "scale" && (
+                type === "attention_noise" || type === "mlp_noise"
+            )) {
+                continue;
+            }
+
             const result = active ? parse(input.value) : {};
             setFieldError(input, result.error ?? "");
             values[condition][key] = result.value;
@@ -556,8 +710,10 @@ run.addEventListener("click", async function(){
         systemPromptA = document.getElementById('system-prompt1').value;
     }
 
-    if(interventionToggleA.checked){
-        interventionA = readIntervention(type_A, "layers1", "idxs1", "mlp-info-a", values.a.scale);
+    if (interventionToggleA.checked) {
+    interventionA = readIntervention(
+        type_A, "layers1", "idxs1", "mlp-info-a", values.a.scale, "a"
+        );
     }
 
     // ----- Model 2 (B) -----
@@ -571,7 +727,9 @@ run.addEventListener("click", async function(){
     }
 
     if (interventionToggleB.checked) {
-        interventionB = readIntervention(type_B, "layers2", "idxs2", "mlp-info-b", values.b.scale);
+    interventionB = readIntervention(
+        type_B, "layers2", "idxs2", "mlp-info-b", values.b.scale, "b"
+     );
     }
 
     // ----- Put it all together -----

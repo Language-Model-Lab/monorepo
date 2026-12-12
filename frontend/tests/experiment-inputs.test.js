@@ -19,15 +19,75 @@ describe("experiment inputs", () => {
 });
 
 test("builds independent scaled and seeded conditions", () => {
-    const a = buildIntervention("attention", [2], [1, 2], 0.65, 42, -0.3);
-    const b = buildIntervention("mlp", [3], [], 0.65, 17, 0);
-    const request = buildRequest("Hello", { generation: { do_sample: true, seed: 0 }, intervention: a },
-        { generation: { do_sample: false }, intervention: b, precision: "int8" });
+    const a = buildIntervention({
+        type: "attention",
+        layers: [2],
+        headIdxs: [1, 2],
+        scale: -0.3,
+    });
+
+    const b = buildIntervention({
+        type: "mlp",
+        layers: [3],
+        proportion: 0.65,
+        selectionSeed: 17,
+        scale: 0,
+    });
+
+    const request = buildRequest(
+        "Hello",
+        { generation: { do_sample: true, seed: 0 }, intervention: a },
+        { generation: { do_sample: false }, intervention: b, precision: "int8" }
+    );
+
     expect(request.configuration_a.generation.seed).toBe(0);
     expect(request.configuration_b.generation).not.toHaveProperty("seed");
-    expect(request.configuration_a.intervention).toEqual({ type: "attention", layers: [2], head_idxs: [1, 2], scale: -0.3 });
-    expect(request.configuration_b.intervention).toEqual({ type: "mlp", layers: [3], proportion: 0.65, seed: 17, scale: 0 });
-    expect(buildIntervention("attention", [2], [1], 0.65, 42)).not.toHaveProperty("scale");
+
+    expect(request.configuration_a.intervention).toEqual({
+        type: "attention", layers: [2], head_idxs: [1, 2], scale: -0.3
+    });
+
+    expect(request.configuration_b.intervention).toEqual({
+        type: "mlp", layers: [3], proportion: 0.65, seed: 17, scale: 0
+    });
+
+    expect(buildIntervention({
+        type: "attention",
+        layers: [2],
+        headIdxs: [1],
+    })).not.toHaveProperty("scale");
+});
+
+test("builds attention noise intervention payload", () => {
+    expect(buildIntervention({
+        type: "attention_noise",
+        layers: [2],
+        headIdxs: [1, 3],
+        sigma: 0.5,
+        noiseSeed: 42,
+    })).toEqual({
+        type: "attention_noise",
+        layers: [2],
+        head_idxs: [1, 3],
+        sigma: 0.5,
+        seed: 42,
+    });
+});
+
+test("builds MLP noise intervention payload", () => {
+    expect(buildIntervention({
+        type: "mlp_noise",
+        layers: [3],
+        proportion: 0.65,
+        sigma: 0.5,
+        selectionSeed: 17,
+    })).toEqual({
+        type: "mlp_noise",
+        layers: [3],
+        proportion: 0.65,
+        sigma: 0.5,
+        seed: 17,
+    });
 });
 
 test("formats resolved metadata and submitted scales", () => {

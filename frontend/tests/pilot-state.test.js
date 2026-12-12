@@ -25,7 +25,7 @@ test("terminal summaries preserve success and mark skipped conditions", () => {
 
 test("runtime summaries distinguish weights from activation dtype", () => {
     expect(formatConditionSummary({ precision: "int8", dtype: "float16", kernel: "cuda_v1", mode: "eager" }))
-        .toBe("INT8 weights · float16 activations · cuda_v1 · eager · no ablation");
+        .toBe("INT8 weights · float16 activations · cuda_v1 · eager · no intervention");
     expect(formatConditionSummary({ precision: "fp16", dtype: "bfloat16", kernel: "transformers", mode: "eager" }))
-        .toBe("bfloat16 · transformers · eager · no ablation");
+        .toBe("bfloat16 · transformers · eager · no intervention");
 });

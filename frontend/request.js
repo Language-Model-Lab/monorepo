@@ -12,12 +12,58 @@ function emptyToNull(text) {
 }
 
 // Create intervention
-export function buildIntervention(type, layers, headIdxs, proportion, seed, scale) {
+export function buildIntervention({
+    type,
+    layers,
+    headIdxs,
+    proportion,
+    selectionSeed,
+    scale,
+    sigma,
+    noiseSeed,
+}) {
     const scaling = scale === undefined ? {} : { scale };
+
     if (type === "attention") {
-        return { type: type, layers: layers, head_idxs: headIdxs, ...scaling };
+        return {
+            type,
+            layers,
+            head_idxs: headIdxs,
+            ...scaling,
+        };
     }
-    return { type: type, layers: layers, proportion: proportion, seed: seed, ...scaling };
+
+    if (type === "attention_noise") {
+        return {
+            type,
+            layers,
+            head_idxs: headIdxs,
+            sigma,
+            seed: noiseSeed,
+        };
+    }
+
+    if (type === "mlp") {
+        return {
+            type,
+            layers,
+            proportion,
+            seed: selectionSeed,
+            ...scaling,
+        };
+    }
+
+    if (type === "mlp_noise") {
+        return {
+            type,
+            layers,
+            proportion,
+            seed: selectionSeed,
+            sigma,
+        };
+    }
+
+    return null;
 }
 
 // Create Configuration (One for configuration A and B)

@@ -33,9 +33,25 @@ export function formatConditionSummary({ precision, kernel, mode, intervention, 
     if (kernel) parts.push(kernel);
     if (mode) parts.push(mode);
     if (status) parts.push(status);
-    parts.push(!intervention ? "no ablation"
-        : intervention.type === "attention" ? `${intervention.head_idxs.length} heads · attention`
-        : `mlp (${intervention.proportion})`);
-    if (intervention?.scale !== undefined) parts.push(`scale ${intervention.scale}`);
+
+    if (!intervention) {
+        parts.push("no intervention");
+    } else {
+        if (intervention.type === "attention" ||
+            intervention.type === "attention_noise") {
+            parts.push(`${intervention.head_idxs.length} heads · attention`);
+        } else {
+            parts.push(`mlp (${intervention.proportion})`);
+        }
+
+        if (intervention.scale !== undefined) {
+            parts.push(`scale ${intervention.scale}`);
+        }
+
+        if (intervention.sigma !== undefined) {
+            parts.push(`noise σ=${intervention.sigma}`);
+        }
+    }
+
     return parts.join(" · ");
 }
