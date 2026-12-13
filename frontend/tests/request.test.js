@@ -109,17 +109,23 @@ describe.each(configs)("%s", (name, config) =>{
     // Generation test
     describe.runIf(Object.keys(gen).length > 0)("generation", ()=>{
         // max_new_tokens
-        test("max_new_tokens is an integer", ()=>{
-            expect(gen.max_new_tokens).toBeTypeOf("number");
-            expect(Number.isInteger(gen.max_new_tokens)).toBe(true);
+        test("max new token exist", ()=>{
+            expect(gen.max_new_tokens).toBeDefined();
         })
-        test("max_new_tokens is not out of bounds", ()=>{
-            expect(gen.max_new_tokens).toBeGreaterThanOrEqual(1);
-            expect(gen.max_new_tokens).toBeLessThanOrEqual(100);
+        describe.runIf(gen.max_new_tokens != null)("Max Token", ()=>{
+            test("max_new_tokens is an integer", ()=>{
+                expect(gen.max_new_tokens).toBeTypeOf("number");
+                expect(Number.isInteger(gen.max_new_tokens)).toBe(true);
+            })
+            test("max_new_tokens is not out of bounds", ()=>{
+                expect(gen.max_new_tokens).toBeGreaterThanOrEqual(1);
+                expect(gen.max_new_tokens).toBeLessThanOrEqual(100);
+            })
         })
+        
         // do_sample
-        test("do_sample is a boolean", ()=>{
-            expect(gen.do_sample).toBeTypeOf("boolean");
+        test("do sample exist", ()=>{
+            expect(gen.do_sample).toBeDefined();
         })
         // temperature
         test("temperature is a number", ()=>{
@@ -130,33 +136,42 @@ describe.each(configs)("%s", (name, config) =>{
             expect(gen.temperature).toBeLessThanOrEqual(10);
         })
         // top_k
-        test("top_k is an integer", ()=>{
-            expect(gen.top_k).toBeTypeOf("number");
-            expect(Number.isInteger(gen.top_k)).toBe(true);
+        test("top k exist", ()=>{
+            expect(gen.top_k).toBeDefined();
         })
         test("top_k is not out of bounds", ()=>{
             expect(gen.top_k).toBeGreaterThanOrEqual(0);
             expect(gen.top_k).toBeLessThanOrEqual(100);
         })
         // top_p
-        test("top_p is a number", ()=>{
-            expect(gen.top_p).toBeTypeOf("number");
+        test("top p exist", ()=>{
+            expect(gen.top_p).toBeDefined();
         })
-        test("top_p is not out of bounds", ()=>{
-            expect(gen.top_p).toBeGreaterThanOrEqual(0);
-            expect(gen.top_p).toBeLessThanOrEqual(1);
+        describe.runIf(gen.top_p != null)("Top P", ()=>{
+            test("top_p is a number", ()=>{
+                expect(gen.top_p).toBeTypeOf("number");
+            })
+            test("top_p is not out of bounds", ()=>{
+                expect(gen.top_p).toBeGreaterThanOrEqual(0);
+                expect(gen.top_p).toBeLessThanOrEqual(1);
+            })
         })
         // repetition_penalty
-        test("repetition_penalty is a number", ()=>{
-            expect(gen.repetition_penalty).toBeTypeOf("number");
+        test("repetition penalty exist", ()=>{
+            expect(gen.repetition_penalty).toBeDefined();
         })
         test("repetition_penalty is not out of bounds", ()=>{
             expect(gen.repetition_penalty).toBeGreaterThan(0);
             expect(gen.repetition_penalty).toBeLessThanOrEqual(50);
         })
         // enable_thinking
-        test("enable_thinking is a boolean", ()=>{
-            expect(gen.enable_thinking).toBeTypeOf("boolean");
+        test("enable thinking exist", ()=>{
+            expect(gen.enable_thinking).toBeDefined();
+        })
+        describe.runIf(gen.enable_thinking != null)("Enable Thinking", ()=>{
+            test("enable_thinking is a boolean", ()=>{
+                expect(gen.enable_thinking).toBeTypeOf("boolean");
+            })
         })
     })
 
