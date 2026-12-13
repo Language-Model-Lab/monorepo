@@ -4,6 +4,8 @@ import time
 
 import torch
 
+from quant.decode import _check_ids
+
 MARKER = "<<<FILL>>>"
 SAMPLING_NON_THINKING = {"temperature": 0.7, "top_k": 20, "top_p": 0.8}  # model card
 
@@ -83,3 +85,51 @@ def decode_run(model, prompt_ids: torch.Tensor, gen_tokens: int, seed: int = 0, 
         "t1": t1,
         "token_ids": torch.cat(tokens, dim=-1)[0].tolist(),
     }
+
+
+@torch.no_grad()
+def teacher_forced_run(model, prompt_ids: torch.Tensor, continuation: torch.Tensor) -> dict:
+    """Synchronized wall timing of prefill and L-1 decode steps; inputs must already be on the GPU.
+
+    No token selection, transfers, hooks, compilation warmup, or per-step synchronization belongs here.
+    The explicit synchronization between phases is excluded from the decode phase.
+    """
+    _check_ids("prompt_ids", prompt_ids)
+    _check_ids("continuation", continuation)
+    if continuation.numel() < 2:
+        raise ValueError("continuation must contain at least 2 tokens")
+    device = torch.device(model.device)
+    if prompt_ids.device != device or continuation.device != device:
+        raise ValueError("timed inputs must already be on the model device")
+    ids = prompt_ids.view(1, -1)
+    tokens = tuple(continuation[i:i+1].view(1, 1) for i in range(continuation.numel()-1))
+    events = [torch.cuda.Event(enable_timing=True) for _ in range(4)]
+    # Event objects initialize lazily. Prime them outside the measured phases.
+    for event in events:
+        event.record()
+    torch.cuda.synchronize(device)
+    torch.cuda.reset_peak_memory_stats(device)
+    t0 = time.monotonic()
+    prefill_start = time.perf_counter()
+    events[0].record()
+    out = model(input_ids=ids, use_cache=True, logits_to_keep=1)
+    events[1].record()
+    torch.cuda.synchronize(device)
+    prefill_ms = (time.perf_counter() - prefill_start) * 1000
+    cache = out.past_key_values
+    del out
+    decode_start = time.perf_counter()
+    events[2].record()
+    for token in tokens:
+        out = model(input_ids=token, past_key_values=cache, use_cache=True, logits_to_keep=1)
+        cache = out.past_key_values
+    events[3].record()
+    torch.cuda.synchronize(device)
+    decode_ms = (time.perf_counter() - decode_start) * 1000
+    t1 = time.monotonic()
+    steps = len(tokens)
+    return {"prefill_wall_ms": prefill_ms, "prefill_cuda_ms": events[0].elapsed_time(events[1]),
+            "decode_wall_ms": decode_ms, "decode_cuda_ms": events[2].elapsed_time(events[3]),
+            "decode_steps": steps, "decode_ms_per_step": decode_ms / steps,
+            "decode_tok_s": steps * 1000 / decode_ms,
+            "peak_allocated_bytes": torch.cuda.max_memory_allocated(device), "t0": t0, "t1": t1}

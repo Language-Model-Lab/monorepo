@@ -1,4 +1,4 @@
-""" end-to-end decode timing for one precision per process (plan 6.3-6.4).
+"""Legacy sampled-generation smoke timing for one precision per process (plan 6.3-6.4).
 
 For each context length: a non-thinking chat prompt of exactly that many tokens, then `--gen` tokens with
 end-of-sequence ignored, seeded sampling with the model-card non-thinking settings. Runs whose SM clock spread

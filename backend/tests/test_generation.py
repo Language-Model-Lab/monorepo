@@ -241,5 +241,40 @@ def test_run_generation_finally_behavior(monkeypatch):
     assert handle.remove.call_count == 4
 
 
+def test_abort_criteria_tracks_event():
+    import threading
+
+    ev = threading.Event()
+    criteria = generation.AbortCriteria(ev)
+    input_ids = torch.tensor([[1, 2, 3]])
+
+    assert criteria(input_ids, None).tolist() == [False]
+    ev.set()
+    assert criteria(input_ids, None).tolist() == [True]
+
+
+def test_run_generation_cancelled_before_start_cleans_hooks(monkeypatch):
+    import threading
+    from kernel_backend.errors import GenerationCancelledError
+
+    model = MagicMock()
+    tokenizer = MagicMock()
+    handle = MagicMock()
+    monkeypatch.setattr(generation, "add_head_scaling", lambda **kw: (handle, [0], 0))
+
+    ev = threading.Event()
+    ev.set()
+    request = ExperimentConfiguration(
+        generation=GenerationSettings(),
+        intervention=AttentionScalingSettings(type="attention", layers=[0], head_idxs=[0]),
+    )
+
+    with pytest.raises(GenerationCancelledError):
+        generation.run_generation(model, tokenizer, "test", request, abort_event=ev)
+
+    assert handle.remove.call_count == 1
+
+
+
 
 

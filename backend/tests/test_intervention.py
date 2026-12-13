@@ -122,3 +122,84 @@ def test_mlp_scaling_invalid_layer():
                                                 )
 
 
+def _tiny_quantized_model():
+    from quant.quantized_linear import QuantizedLinear
+
+    class CaptureQuantLinear(QuantizedLinear):
+        def __init__(self, in_features, out_features):
+            super().__init__(in_features, out_features, bias=False, backend="reference", bias_dtype=torch.float32)
+            self.qweight.copy_(torch.ones_like(self.qweight))
+            self.scales.fill_(0.1)
+            self.last_input = None
+
+        def forward(self, x):
+            self.last_input = x.clone()
+            return super().forward(x)
+
+    model = TinyModel()
+    model.model.layers[0].self_attn.o_proj = CaptureQuantLinear(8, 4)
+    model.model.layers[0].mlp.down_proj = CaptureQuantLinear(4, 2)
+    return model
+
+
+def test_head_noise_on_quantized_linear_seeded_and_advances():
+    model = _tiny_quantized_model()
+    assert not hasattr(model.model.layers[0].self_attn.o_proj, "weight")
+
+    x = torch.zeros((1, 8), dtype=torch.float32)
+    h1, _, _, _, _ = interventions.add_head_noise(model, head_indices=[0, 2], layer_idx=0, sigma=0.5, seed=11)
+    try:
+        model.model.layers[0].self_attn.o_proj(x)
+        step1 = model.model.layers[0].self_attn.o_proj.last_input.clone()
+        model.model.layers[0].self_attn.o_proj(x)
+        step2 = model.model.layers[0].self_attn.o_proj.last_input.clone()
+    finally:
+        h1.remove()
+
+    assert torch.any(step1[..., [0, 1, 4, 5]] != 0)
+    assert torch.all(step1[..., [2, 3, 6, 7]] == 0)
+    assert not torch.equal(step1, step2)
+
+    h2, _, _, _, _ = interventions.add_head_noise(model, head_indices=[0, 2], layer_idx=0, sigma=0.5, seed=11)
+    try:
+        model.model.layers[0].self_attn.o_proj(x)
+        replay = model.model.layers[0].self_attn.o_proj.last_input.clone()
+    finally:
+        h2.remove()
+
+    assert torch.equal(step1, replay)
+
+
+def test_mlp_noise_on_quantized_linear_seeded_and_advances():
+    model = _tiny_quantized_model()
+    assert not hasattr(model.model.layers[0].mlp.down_proj, "weight")
+
+    x = torch.zeros((1, 4), dtype=torch.float32)
+    h1, indices, _, _, _, _ = interventions.add_mlp_noise(
+        model, layer_idx=0, proportion=0.5, sigma=0.5, seed=21
+    )
+    try:
+        model.model.layers[0].mlp.down_proj(x)
+        step1 = model.model.layers[0].mlp.down_proj.last_input.clone()
+        model.model.layers[0].mlp.down_proj(x)
+        step2 = model.model.layers[0].mlp.down_proj.last_input.clone()
+    finally:
+        h1.remove()
+
+    assert len(indices) == 2
+    assert torch.any(step1[..., indices] != 0)
+    assert not torch.equal(step1, step2)
+
+    h2, _, _, _, _, _ = interventions.add_mlp_noise(
+        model, layer_idx=0, proportion=0.5, sigma=0.5, seed=21
+    )
+    try:
+        model.model.layers[0].mlp.down_proj(x)
+        replay = model.model.layers[0].mlp.down_proj.last_input.clone()
+    finally:
+        h2.remove()
+
+    assert torch.equal(step1, replay)
+
+
+

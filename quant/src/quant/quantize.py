@@ -27,6 +27,8 @@ def quantize_int8_per_channel(w: torch.Tensor) -> tuple[torch.Tensor, torch.Tens
 
     w32 = w.detach().to(torch.float32)
     amax = w32.abs().amax(dim=1)
+    if not torch.isfinite(amax).all():
+        raise ValueError("cannot quantize nonfinite weights")
     # An all-zero row would give a zero scale; any nonzero scale quantizes it to zeros.
     scales = torch.where(amax > 0, amax / QMAX, torch.ones_like(amax))
     q = torch.round(w32 / scales[:, None]).clamp_(-QMAX, QMAX).to(torch.int8)

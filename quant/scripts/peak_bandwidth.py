@@ -8,16 +8,20 @@ Calls are timed in batches (time_cuda_rotating): CUDA event readings cluster at 
 coarse for single short calls. Writes results/bench/peak_bandwidth.{csv,md,json} and peak_bandwidth_summary.csv."""
 
 import argparse
+import math
 import sys
+from pathlib import Path
 
 import torch
 
 from quant.bench.bandwidth import stream_read
-from quant.bench.report import RESULTS, write_csv, write_json
-from quant.bench.runner import timed_block
+from quant.bench.report import RESULTS, write_csv, write_json, write_invalid_report
+from quant.bench.runner import timed_block, accepted_attempt
 from quant.bench.stats import gbs, summarize
 from quant.bench.telemetry import TelemetrySampler, environment
 from quant.bench.timing import rotation_count, time_cuda_rotating
+
+from quant.provenance import source_identity
 
 SPEC_GBS = 192.0  # RTX 4050 Laptop spec sheet: 16 Gbps GDDR6 x 96-bit bus
 METHODS = ("read_kernel", "copy", "torch_sum")
@@ -30,11 +34,15 @@ def main() -> int:
     parser.add_argument("--warmup", type=int, default=10)
     parser.add_argument("--threshold", type=float, default=0.05)
     parser.add_argument("--max-attempts", type=int, default=3)
+    parser.add_argument("--out-dir", type=Path, default=RESULTS)
     args = parser.parse_args()
+    if min(args.sizes_mib) < 1 or args.iters < 1 or args.warmup < 0 or args.max_attempts < 1:
+        parser.error("sizes/iters/max-attempts must be positive and warmup nonnegative")
 
     env = environment()
     l2 = env["l2_bytes"]
     rows, summary = [], []
+    diagnostics = {"environment": env, "args": vars(args), "source": source_identity(), "measurements": []}
     with TelemetrySampler() as sampler:
         for size_mib in args.sizes_mib:
             nbytes = size_mib << 20
@@ -62,8 +70,13 @@ def main() -> int:
                     for a in attempts:
                         for i, ms in enumerate(a["times_ms"]):
                             rows.append({**config, "attempt": a["attempt"], "accepted": a["accepted"], "iter": i,
-                                         "time_ms": ms, "gbs": gbs(moved, ms)})
-                    final = attempts[-1]
+                                         "time_ms": ms, "gbs": gbs(moved, ms) if math.isfinite(ms) and ms > 0 else None})
+                    diagnostics["measurements"].append({**config, "attempts": attempts})
+                    try:
+                        final = accepted_attempt(attempts)
+                    except ValueError as exc:
+                        write_csv(args.out_dir / "peak_bandwidth_summary.csv", [])
+                        return write_invalid_report(args.out_dir, "peak_bandwidth", f"{config}: {exc}", diagnostics)
                     t = summarize(final["times_ms"])
                     bw = summarize([gbs(moved, ms) for ms in final["times_ms"]])
                     summary.append({
@@ -98,9 +111,9 @@ def main() -> int:
         headline[f"{key}_pct_of_spec"] = headline[key] / SPEC_GBS
         headline[f"{key}_pct_of_nvml"] = headline[key] / env["theoretical_bw_gbs"]
 
-    write_csv(RESULTS / "peak_bandwidth.csv", rows)
-    write_csv(RESULTS / "peak_bandwidth_summary.csv", summary)
-    write_json(RESULTS / "peak_bandwidth.json", {"environment": env, "args": vars(args), "headline": headline,
+    write_csv(args.out_dir / "peak_bandwidth.csv", rows)
+    write_csv(args.out_dir / "peak_bandwidth_summary.csv", summary)
+    write_json(args.out_dir / "peak_bandwidth.json", {**diagnostics, "valid": True, "headline": headline,
                                                   "summary": summary})
 
     lines = [
@@ -135,7 +148,7 @@ def main() -> int:
         f"{sum(s['thermal_slowdown'] for s in summary)}.",
     ]
     report = "\n\n".join(lines) + "\n"
-    (RESULTS / "peak_bandwidth.md").write_text(report)
+    (args.out_dir / "peak_bandwidth.md").write_text(report)
     print(report)
     return 0
 

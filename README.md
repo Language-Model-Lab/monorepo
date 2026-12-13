@@ -12,13 +12,11 @@ The repository uses a uv workspace so each Python component declares its own dep
 | `backend/` | API, generation settings, model loading, and attention/MLP interventions |
 | `quant/` | Quantization library, CUDA sources, fidelity checks, and benchmark scripts |
 | `notebooks/` | Exploratory model and intervention notebooks |
-| `documentation/` | Progress reports, meeting notes, mockups, abstracts, and shared project documentation |
-| `pyproject.toml` | Workspace membership |
-| `uv.lock` | Shared, reproducible dependency resolution; commit changes to this file |
+| [documentation/](documentation/README.md) | Shared design references |
 
-## Set up the shared environment
+## Set up the workspace
 
-First install uv and Python 3.14, run the following from the repository root:
+Install [uv](https://docs.astral.sh/uv/) and Python 3.14. Run from the repository root.
 
 ```bash
 uv sync --locked --all-packages --all-groups
@@ -42,8 +40,6 @@ Expect the root `.venv/bin/python` and this checkout's
 
 ## Start the API
 
-Run from the repository root:
-
 ```bash
 uv run --locked --all-packages --all-groups python -m uvicorn kernel_backend.api:app
 ```
@@ -51,6 +47,18 @@ uv run --locked --all-packages --all-groups python -m uvicorn kernel_backend.api
 - The server exposes `POST /generate` and `POST /generate/stream`; interactive API documentation is available at <http://127.0.0.1:8000/docs>. Example requests are in `backend/JSON_examples/`.
 Startup loads `Qwen/Qwen3-0.6B` and may download its tokenizer and model weights.
 Allow sufficient memory for the model. Device placement is selected automatically.
+
+Set the following environment variables before the same launch command. Both
+pilot profiles require a CUDA GPU that supports `cuda_v1`.
+
+| Profile | `KERNEL_BACKEND_INT8_PILOT` | `KERNEL_BACKEND_GRAPH_PILOT` |
+| --- | --- | --- |
+| Standard startup | Unset | Unset |
+| Matched eager baseline | `1` | Unset |
+| Graph pilot | `1` | `1` |
+
+Use the matched eager baseline to compare against the graph pilot with the same
+pinned models. Each condition reports the kernel and execution mode it used.
 
 ## Start the frontend
 
@@ -86,7 +94,8 @@ npm test
 ### Backend
 
 ```bash
-uv run --locked --all-packages --all-groups python -m pytest -c backend/pyproject.toml backend/tests -v -ra
+uv run --locked --all-packages --all-groups python -m pytest -c backend/pyproject.toml backend/tests
+(cd quant && uv run --locked --all-packages --all-groups python -m pytest)
 ```
 
 From `backend/`, use `uv run --locked --all-packages --all-groups python -m pytest -v -ra`.

@@ -1,4 +1,8 @@
+import { parseSamplingSeed, parseScale } from "./experiment-inputs.js";
 import { buildIntervention, buildRequest } from "./request.js";
+import { formatConditionSummary, resolvePrecisionDefaults, terminalSummaries } from "./pilot-state.js";
+
+const API_BASE_URL = (import.meta?.env?.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 
 // TUTORIAL
 const fileExtension = ".png"; 
@@ -57,6 +61,7 @@ const form1 = document.querySelector('#input-prompt-1 .generate-form');
 const form2 = document.querySelector('#input-prompt-2 .generate-form');
 
 const max_token1 = form1.querySelector('[name="max-token1"]');
+const precision1 = form1.querySelector('[name="precision1"]');
 const do_sample1 = form1.querySelector('[name="do-sample1"]');
 const temperature1 = form1.querySelector('[name="temperature1"]');
 const top_k1 = form1.querySelector('[name="top-k1"]');
@@ -65,6 +70,7 @@ const repetition_penalty1 = form1.querySelector('[name="repetition-penalty1"]');
 const enable_thinking1 = form1.querySelector('[name="enable-thinking1"]');
 
 const max_token2 = form2.querySelector('[name="max-token2"]');
+const precision2 = form2.querySelector('[name="precision2"]');
 const do_sample2 = form2.querySelector('[name="do-sample2"]');
 const temperature2 = form2.querySelector('[name="temperature2"]');
 const top_k2 = form2.querySelector('[name="top-k2"]');
@@ -72,13 +78,42 @@ const top_p2 = form2.querySelector('[name="top-p2"]');
 const repetition_penalty2 = form2.querySelector('[name="repetition-penalty2"]');
 const enable_thinking2 = form2.querySelector('[name="enable-thinking2"]');
 
+let defaultPrecisionB = "fp16";
+let selectionLocked = false;
+
+function setConditionSummary(condition, precision, kernel, mode, intervention, dtype = null, status = null) {
+    document.getElementById(`condition-${condition}-summary`).textContent =
+        formatConditionSummary({ precision, kernel, mode, intervention, dtype, status });
+}
+
+async function loadCapabilities() {
+    try {
+        const response = await fetch(`${API_BASE_URL}/capabilities`);
+        if (!response.ok) return;
+        const capabilities = await response.json();
+        const choices = resolvePrecisionDefaults(capabilities, selectionLocked);
+        for (const select of [precision1, precision2]) {
+            select.querySelector('option[value="int8"]').disabled = !choices.int8Available;
+        }
+        defaultPrecisionB = choices.defaultB;
+        if (choices.promoteB) {
+            precision2.value = defaultPrecisionB;
+            setConditionSummary("b", precision2.value, null, "pending", null);
+        }
+    } catch {
+        // The FP16 defaults also work with servers that predate capability discovery.
+    }
+}
+
 // Reset button 1 and 2 creation
 const reset1 = document.createElement('button');
 reset1.id = 'model-1-reset';
 reset1.textContent = 'Reset settings';
 reset1.addEventListener('click', function(){
+    precision1.value = "fp16";
     form1.querySelector('[name="max-token1"]').value = parseInt(50);
-    form1.querySelector('[name="do-sample1"]').checked = false;
+    do_sample1.checked = false;
+    resetExperimentFields("a");
     form1.querySelector('[name="temperature1"]').value = parseFloat(0.8);
     form1.querySelector('[name="top-k1"]').value = parseInt(50);
     form1.querySelector('[name="top-p1"]').value = parseFloat(0.95);
@@ -95,14 +130,19 @@ reset1.addEventListener('click', function(){
     document.querySelectorAll('.idxs1 input').forEach((i) => {
         i.checked = false;
     })
+    selectInterventionA("attention");
+    setConditionSummary("a", precision1.value, null, "pending", null);
 })
 
 const reset2 = document.createElement('button');
 reset2.id = 'model-2-reset';
 reset2.textContent = 'Reset settings';
 reset2.addEventListener('click', function(){
+    selectionLocked = true;
+    precision2.value = defaultPrecisionB;
     form2.querySelector('[name="max-token2"]').value = parseInt(50);
-    form2.querySelector('[name="do-sample2"]').checked = false;
+    do_sample2.checked = false;
+    resetExperimentFields("b");
     form2.querySelector('[name="temperature2"]').value = parseFloat(0.8);
     form2.querySelector('[name="top-k2"]').value = parseInt(50);
     form2.querySelector('[name="top-p2"]').value = parseFloat(0.95);
@@ -119,6 +159,8 @@ reset2.addEventListener('click', function(){
     document.querySelectorAll('.idxs2 input').forEach((i) => {
         i.checked = false;
     })
+    selectInterventionB("attention");
+    setConditionSummary("b", precision2.value, null, "pending", null);
 })
 
 // Call single button
@@ -128,15 +170,21 @@ modelReset.replaceChildren(reset1, reset2);
 max_token1.addEventListener('input', function(){
     const val = parseInt(max_token1.value);
     if(isNaN(val)) return;
-    if(val < 0) max_token1.value = 0;
     if(val > 100) max_token1.value = 100;
+});
+max_token1.addEventListener('change', function(){
+    const val = parseInt(max_token1.value);
+    if(isNaN(val) || val < 1) max_token1.value = 1;
 });
 
 temperature1.addEventListener('input', function(){
     const val = parseFloat(temperature1.value);
     if(isNaN(val)) return;
-    if(val < 0) temperature1.value = 0;
     if(val > 10) temperature1.value = 10;
+});
+temperature1.addEventListener('change', function(){
+    const val = parseFloat(temperature1.value);
+    if(isNaN(val) || val <= 0) temperature1.value = 0.1;
 });
 
 top_k1.addEventListener('input', function(){
@@ -150,28 +198,37 @@ top_p1.addEventListener('input', function(){
     const val = parseFloat(top_p1.value);
     if(isNaN(val)) return;
     if(val < 0) top_p1.value = 0;
-    if(val > 50) top_p1.value = 50;
-})
+    if(val > 1) top_p1.value = 1;
+});
 
 repetition_penalty1.addEventListener('input', function(){
     const val = parseFloat(repetition_penalty1.value);
     if(isNaN(val)) return;
-    if(val < 0) repetition_penalty1.value = 0;
-    if(val > 1) repetition_penalty1.value = 1;
-})
+    if(val > 50) repetition_penalty1.value = 50;
+});
+repetition_penalty1.addEventListener('change', function(){
+    const val = parseFloat(repetition_penalty1.value);
+    if(isNaN(val) || val <= 0) repetition_penalty1.value = 0.1;
+});
 
 max_token2.addEventListener('input', function(){
     const val = parseInt(max_token2.value);
     if(isNaN(val)) return;
-    if(val < 0) max_token2.value = 0;
     if(val > 100) max_token2.value = 100;
+});
+max_token2.addEventListener('change', function(){
+    const val = parseInt(max_token2.value);
+    if(isNaN(val) || val < 1) max_token2.value = 1;
 });
 
 temperature2.addEventListener('input', function(){
     const val = parseFloat(temperature2.value);
     if(isNaN(val)) return;
-    if(val < 0) temperature2.value = 0;
     if(val > 10) temperature2.value = 10;
+});
+temperature2.addEventListener('change', function(){
+    const val = parseFloat(temperature2.value);
+    if(isNaN(val) || val <= 0) temperature2.value = 0.1;
 });
 
 top_k2.addEventListener('input', function(){
@@ -186,14 +243,28 @@ top_p2.addEventListener('input', function(){
     if(isNaN(val)) return;
     if(val < 0) top_p2.value = 0;
     if(val > 1) top_p2.value = 1;
-})
+});
 
 repetition_penalty2.addEventListener('input', function(){
     const val = parseFloat(repetition_penalty2.value);
     if(isNaN(val)) return;
-    if(val < 0) repetition_penalty2.value = 0;
     if(val > 50) repetition_penalty2.value = 50;
-})
+});
+repetition_penalty2.addEventListener('change', function(){
+    const val = parseFloat(repetition_penalty2.value);
+    if(isNaN(val) || val <= 0) repetition_penalty2.value = 0.1;
+});
+
+precision1.addEventListener('change', function(){
+    setConditionSummary("a", precision1.value, null, "pending", null);
+});
+precision2.addEventListener('change', function(){
+    selectionLocked = true;
+    setConditionSummary("b", precision2.value, null, "pending", null);
+});
+setConditionSummary("a", precision1.value, null, "pending", null);
+setConditionSummary("b", precision2.value, null, "pending", null);
+void loadCapabilities();
 
 // TOGGLE SYSTEM PROMPT
 const systemPrompt = document.getElementById('system-prompt');
@@ -213,7 +284,15 @@ systemPrompt.addEventListener('click', function(){
 // TOGGLE INTERVENTION VISIBILITY
 const interventionToggleA = document.getElementById("intervention-toggle-a");
 const interventionVisibilityA = document.querySelector('#intervention-a .generate-form');
+
+// Initialize visibility based on checkbox state
+interventionVisibilityA.style.display = interventionToggleA.checked ? "" : "none";
+
 interventionToggleA.addEventListener('change', function(){
+    if (!interventionToggleA.checked) {
+        clearFieldError(experimentFields.a.attention);
+        clearFieldError(experimentFields.a.mlp);
+    }
     if (interventionToggleA.checked) {
         interventionVisibilityA.style.display = '';
     } 
@@ -224,7 +303,15 @@ interventionToggleA.addEventListener('change', function(){
 
 const interventionToggleB = document.getElementById("intervention-toggle-b");
 const interventionVisibilityB = document.querySelector('#intervention-b .generate-form');
+
+// Initialize visibility based on checkbox state
+interventionVisibilityB.style.display = interventionToggleB.checked ? "" : "none";
+
 interventionToggleB.addEventListener('change', function(){
+    if (!interventionToggleB.checked) {
+        clearFieldError(experimentFields.b.attention);
+        clearFieldError(experimentFields.b.mlp);
+    }
     if (interventionToggleB.checked) {
         interventionVisibilityB.style.display = '';
     } 
@@ -240,6 +327,8 @@ const mlp_A_Display = document.getElementById("mlp-info-a");
 
 const attention_a = document.getElementById("attention-a");
 const mlp_a = document.getElementById("mlp-a");
+const attention_noise_a = document.getElementById("attention-noise-a");
+const mlp_noise_a = document.getElementById("mlp-noise-a");
 
 const intervention_B_Display = document.getElementById("intervention-display-b");
 const attention_B_Display = document.getElementById("attention-info-b");
@@ -247,10 +336,31 @@ const mlp_B_Display = document.getElementById("mlp-info-b");
 
 const attention_b = document.getElementById("attention-b");
 const mlp_b = document.getElementById("mlp-b");
+const attention_noise_b = document.getElementById("attention-noise-b");
+const mlp_noise_b = document.getElementById("mlp-noise-b");
+
+//References for scaling and noise controls A
+const attention_A_Scale = document.getElementById("attention-scale-controls-a");
+const attention_A_Noise = document.getElementById("attention-noise-controls-a");
+const mlp_A_Scale = document.getElementById("mlp-scale-controls-a");
+const mlp_A_Noise = document.getElementById("mlp-noise-controls-a");
+
+//References for scaling and noise controls B
+const attention_B_Scale = document.getElementById("attention-scale-controls-b");
+const attention_B_Noise = document.getElementById("attention-noise-controls-b");
+const mlp_B_Scale = document.getElementById("mlp-scale-controls-b");
+const mlp_B_Noise = document.getElementById("mlp-noise-controls-b");
 
 // Hides mlpDisplay
 mlp_A_Display.style.display = 'none';
 mlp_B_Display.style.display = 'none';
+
+// Hide noise controls by default
+attention_A_Noise.style.display = 'none';
+mlp_A_Noise.style.display = 'none';
+
+attention_B_Noise.style.display = 'none';
+mlp_B_Noise.style.display = 'none';
 
 // Toggle
 let type_A = "attention";
@@ -263,45 +373,195 @@ attention_a.style.color = "#dcdad4";
 attention_b.style.backgroundColor = "black";
 attention_b.style.color = "#dcdad4";
 
+// A-side intervention selection helper
+function selectInterventionA(type) {
+    type_A = type;
+
+    console.log("Selected intervention:", type_A);
+
+    // Button highlighting
+    const buttons = [
+        [attention_a, "attention"],
+        [mlp_a, "mlp"],
+        [attention_noise_a, "attention_noise"],
+        [mlp_noise_a, "mlp_noise"]
+    ];
+
+    for (const [button, buttonType] of buttons) {
+        const selected = type_A === buttonType;
+
+        button.style.backgroundColor = selected ? "black" : "";
+        button.style.color = selected ? "#dcdad4" : "black";
+    }
+
+    // Determine target and mechanism
+    const isAttention = type_A === "attention"
+                     || type_A === "attention_noise";
+
+    const isNoise = type_A === "attention_noise"
+                 || type_A === "mlp_noise";
+
+    console.log("isAttention:", isAttention, "isNoise:", isNoise);
+
+    // Toggle target panels
+    attention_A_Display.style.display = isAttention ? "" : "none";
+    mlp_A_Display.style.display = isAttention ? "none" : "";
+
+    // Toggle mechanism-specific controls
+    attention_A_Scale.style.display = isNoise ? "none" : "";
+    attention_A_Noise.style.display = isNoise ? "" : "none";
+
+    mlp_A_Scale.style.display = isNoise ? "none" : "";
+    mlp_A_Noise.style.display = isNoise ? "" : "none";
+
+    // Clear validation errors for inactive scaling inputs
+    if (type_A !== "attention") {
+        clearFieldError(experimentFields.a.attention);
+    }
+
+    if (type_A !== "mlp") {
+        clearFieldError(experimentFields.a.mlp);
+    }
+}
+
+//A-side event listeners
 attention_a.addEventListener('click', function(){
-    attention_a.style.backgroundColor = "black";
-    attention_a.style.color = "#dcdad4";
-    mlp_a.style.backgroundColor = "";
-    mlp_a.style.color = "black";
-    type_A = "attention";
-    mlp_A_Display.style.display = "none";
-    attention_A_Display.style.display = "";
-})
+    selectInterventionA("attention");
+});
 
 mlp_a.addEventListener('click', function(){
-    mlp_a.style.backgroundColor = "black";
-    mlp_a.style.color = "#dcdad4";
-    attention_a.style.backgroundColor = "#dcdad4";
-    attention_a.style.color = "black";
-    type_A = "mlp";
-    mlp_A_Display.style.display = "";
-    attention_A_Display.style.display = "none";
-})
+    selectInterventionA("mlp");
+});
 
+attention_noise_a.addEventListener('click', function(){
+    selectInterventionA("attention_noise");
+});
+
+mlp_noise_a.addEventListener('click', function(){
+    selectInterventionA("mlp_noise");
+});
+
+// B-side intervention selection helper
+function selectInterventionB(type) {
+    type_B = type;
+
+    console.log("Selected intervention:", type_B);
+
+    // Button highlighting
+    const buttons = [
+        [attention_b, "attention"],
+        [mlp_b, "mlp"],
+        [attention_noise_b, "attention_noise"],
+        [mlp_noise_b, "mlp_noise"]
+    ];
+
+    for (const [button, buttonType] of buttons) {
+        const selected = type_B === buttonType;
+
+        button.style.backgroundColor = selected ? "black" : "";
+        button.style.color = selected ? "#dcdad4" : "black";
+    }
+
+    // Determine target and mechanism
+    const isAttention = type_B === "attention"
+                     || type_B === "attention_noise";
+
+    const isNoise = type_B === "attention_noise"
+                 || type_B === "mlp_noise";
+
+    console.log("isAttention:", isAttention, "isNoise:", isNoise);
+
+    // Toggle target panels
+    attention_B_Display.style.display = isAttention ? "" : "none";
+    mlp_B_Display.style.display = isAttention ? "none" : "";
+
+    // Toggle mechanism-specific controls
+    attention_B_Scale.style.display = isNoise ? "none" : "";
+    attention_B_Noise.style.display = isNoise ? "" : "none";
+
+    mlp_B_Scale.style.display = isNoise ? "none" : "";
+    mlp_B_Noise.style.display = isNoise ? "" : "none";
+
+    // Clear validation errors for inactive scaling inputs
+    if (type_B !== "attention") {
+        clearFieldError(experimentFields.b.attention);
+    }
+
+    if (type_B !== "mlp") {
+        clearFieldError(experimentFields.b.mlp);
+    }
+}
+
+//B-side event listeners
 attention_b.addEventListener('click', function(){
-    attention_b.style.backgroundColor = "black";
-    attention_b.style.color = "#dcdad4";
-    mlp_b.style.backgroundColor = "";
-    mlp_b.style.color = "black";
-    type_B = "attention";
-    mlp_B_Display.style.display = "none";
-    attention_B_Display.style.display = "";
-})
+    selectInterventionB("attention");
+});
 
 mlp_b.addEventListener('click', function(){
-    mlp_b.style.backgroundColor = "black";
-    mlp_b.style.color = "#dcdad4";
-    attention_b.style.backgroundColor = "#dcdad4";
-    attention_b.style.color = "black";
-    type_B = "mlp";
-    mlp_B_Display.style.display = "";
-    attention_B_Display.style.display = "none";
-})
+    selectInterventionB("mlp");
+});
+
+attention_noise_b.addEventListener('click', function(){
+    selectInterventionB("attention_noise");
+});
+
+mlp_noise_b.addEventListener('click', function(){
+    selectInterventionB("mlp_noise");
+});
+
+const experimentFields = Object.fromEntries(["a", "b"].map((condition, index) => [
+    condition,
+    {
+        seed: document.getElementById(`sampling-seed-${index + 1}`),
+        attention: document.getElementById(`attention-scale-${condition}`),
+        mlp: document.getElementById(`mlp-scale-${condition}`),
+    },
+]));
+
+function setFieldError(input, message) {
+    const error = document.getElementById(`${input.id}-error`);
+    error.textContent = message;
+    error.hidden = !message;
+    if (message) input.setAttribute("aria-invalid", "true");
+    else input.removeAttribute("aria-invalid");
+}
+
+function clearFieldError(input) {
+    setFieldError(input, "");
+}
+
+function resetExperimentFields(condition) {
+    const { seed, attention, mlp } = experimentFields[condition];
+    seed.value = "";
+    seed.disabled = true;
+    attention.value = mlp.value = "0";
+    [seed, attention, mlp].forEach(clearFieldError);
+
+    // Reset noise parameters
+    for (const id of [
+        `attention-sigma-${condition}`,
+        `attention-noise-seed-${condition}`,
+        `mlp-sigma-${condition}`,
+    ]) {
+        const input = document.getElementById(id);
+        input.value = input.defaultValue;
+    }
+}
+
+for (const [condition, checkbox] of [["a", do_sample1], ["b", do_sample2]]) {
+    const fields = experimentFields[condition];
+    checkbox.addEventListener("change", () => {
+        fields.seed.disabled = !checkbox.checked;
+        if (!checkbox.checked) clearFieldError(fields.seed);
+    });
+    for (const input of Object.values(fields)) {
+        input.addEventListener("input", () => clearFieldError(input));
+    }
+}
+
+for (const form of document.querySelectorAll(".generate-form")) {
+    form.addEventListener("submit", event => event.preventDefault());
+}
 
 // RUN COMPARISON
 const run = document.getElementById("run");
@@ -346,15 +606,28 @@ function readGeneration(form, n) {
 }
 
 // Reads one intervention box. Returns null when its toggle is off
-function readIntervention(type, layerClass, headClass, mlpId) {
+function readIntervention(type, layerClass, headClass, mlpId, scale, condition) {
     const box = document.getElementById(mlpId);
-    return buildIntervention(
+
+    const parameters = {
         type,
-        readChecked(layerClass, "layer"),
-        readChecked(headClass, "head-idxs"),
-        parseFloat(box.querySelector('[name="proportion"]').value),
-        parseInt(box.querySelector('[name="seed"]').value)
-    );
+        layers: readChecked(layerClass, "layer"),
+        headIdxs: readChecked(headClass, "head-idxs"),
+        proportion: parseFloat(box.querySelector('[name="proportion"]').value),
+        selectionSeed: parseInt(box.querySelector('[name="seed"]').value),
+        scale,
+    };
+
+    if (type === "attention_noise") {
+        parameters.sigma = document.getElementById(`attention-sigma-${condition}`).valueAsNumber;
+        parameters.noiseSeed = document.getElementById(`attention-noise-seed-${condition}`).valueAsNumber;
+    }
+
+    if (type === "mlp_noise") {
+        parameters.sigma = document.getElementById(`mlp-sigma-${condition}`).valueAsNumber;
+    }
+
+    return buildIntervention(parameters);
 }
 
 // RUN FUNCTIONS
@@ -391,6 +664,36 @@ function stopLoading() {
 }
 
 run.addEventListener("click", async function(){
+    const values = {};
+    for (const [condition, sample, intervention, type] of [
+        ["a", do_sample1, interventionToggleA, type_A],
+        ["b", do_sample2, interventionToggleB, type_B],
+    ]) {
+        const fields = experimentFields[condition];
+        values[condition] = {};
+        for (const [key, active, input, parse] of [
+            ["seed", sample.checked, fields.seed, parseSamplingSeed],
+            ["scale", intervention.checked, fields[type], parseScale],
+        ]) {
+            // Noise interventions do not have a scale field
+            if (key === "scale" && (
+                type === "attention_noise" || type === "mlp_noise"
+            )) {
+                continue;
+            }
+
+            const result = active ? parse(input.value) : {};
+            setFieldError(input, result.error ?? "");
+            values[condition][key] = result.value;
+        }
+    }
+
+    const firstInvalid = document.querySelector('.generate-form input[aria-invalid="true"]');
+    if (firstInvalid) {
+        firstInvalid.focus();
+        return;
+    }
+    selectionLocked = true;
     // Preparing values
     const promptInput = document.getElementById('prompt-input');
 
@@ -399,6 +702,7 @@ run.addEventListener("click", async function(){
 
     // ----- Model 1 (A) -----
     const generationA = readGeneration(form1, 1);
+    if (values.a.seed !== undefined) generationA.seed = values.a.seed;
     let systemPromptA = null;
     let interventionA = null;
 
@@ -406,12 +710,15 @@ run.addEventListener("click", async function(){
         systemPromptA = document.getElementById('system-prompt1').value;
     }
 
-    if(interventionToggleA.checked){
-        interventionA = readIntervention(type_A, "layers1", "idxs1", "mlp-info-a");
+    if (interventionToggleA.checked) {
+    interventionA = readIntervention(
+        type_A, "layers1", "idxs1", "mlp-info-a", values.a.scale, "a"
+        );
     }
 
     // ----- Model 2 (B) -----
     const generationB = readGeneration(form2, 2);
+    if (values.b.seed !== undefined) generationB.seed = values.b.seed;
     let systemPromptB = null;
     let interventionB = null;
 
@@ -420,14 +727,27 @@ run.addEventListener("click", async function(){
     }
 
     if (interventionToggleB.checked) {
-        interventionB = readIntervention(type_B, "layers2", "idxs2", "mlp-info-b");
+    interventionB = readIntervention(
+        type_B, "layers2", "idxs2", "mlp-info-b", values.b.scale, "b"
+     );
     }
 
     // ----- Put it all together -----
+    const selectedPrecision = {
+        a: precision1.value,
+        b: precision2.value,
+    };
+    const activeInterventions = {
+        a: interventionA,
+        b: interventionB,
+    };
+    setConditionSummary("a", selectedPrecision.a, null, "running", interventionA);
+    setConditionSummary("b", selectedPrecision.b, null, "running", interventionB);
+
     const submit = buildRequest(
         promptInput.value,
-        { generation: generationA, systemPrompt: systemPromptA, intervention: interventionA },
-        { generation: generationB, systemPrompt: systemPromptB, intervention: interventionB }
+        { generation: generationA, systemPrompt: systemPromptA, intervention: interventionA, precision: selectedPrecision.a },
+        { generation: generationB, systemPrompt: systemPromptB, intervention: interventionB, precision: selectedPrecision.b }
     );
     console.log(submit);
 
@@ -451,6 +771,14 @@ run.addEventListener("click", async function(){
         b: false
     };
 
+    function finishSummaries(status, condition, skipB) {
+        for (const [key, terminal] of Object.entries(terminalSummaries(
+            completedConditions, status, condition, skipB
+        ))) {
+            setConditionSummary(key, selectedPrecision[key], null, null, activeInterventions[key], null, terminal);
+        }
+    }
+
     //Loading icon
     startLoading();
 
@@ -459,17 +787,17 @@ run.addEventListener("click", async function(){
 
     //Submit generation request and consume streamed response
     try {
-            const response = await fetch("http://127.0.0.1:8000/generate/stream", {
+            const response = await fetch(`${API_BASE_URL}/generate/stream`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(submit)
         });
 
         if (!response.ok) {
-            // errors come back as { detail: [...] }
-            const data = await response.json();
-            console.log(data);
-            const message = "Error: " + JSON.stringify(data.detail);
+            finishSummaries("error");
+            const data = await response.json().catch(() => null);
+            const detail = data?.detail;
+            const message = detail ? "Error: " + JSON.stringify(detail) : `Error: HTTP ${response.status}`;
             document.getElementById("model-1-text").textContent = message;
             document.getElementById("model-2-text").textContent = message;
             return;
@@ -524,17 +852,27 @@ run.addEventListener("click", async function(){
                         document.getElementById(elementId).textContent = "";
                     }
 
-                    // Populate metrics
+                    // Populate metrics and drive summary banner from what the server actually ran
                     document.getElementById(`condition-${event.condition}-latency`).textContent =
                         Math.round(event.latency_ms) + " ms";
                     document.getElementById(`condition-${event.condition}-tokens`).textContent =
                         event.num_generated_tokens;
                     document.getElementById(`condition-${event.condition}-token-per-second`).textContent =
                         event.tokens_per_second.toFixed(2);
+                    setConditionSummary(
+                        event.condition,
+                        event.precision ?? selectedPrecision[event.condition],
+                        event.kernel ?? null,
+                        event.execution_mode ?? null,
+                        activeInterventions[event.condition],
+                        event.dtype
+                    );
 
                     completedConditions[event.condition] = true;
                 }
                 else if (event.type === "error") {
+                    const skipB = event.error_type === "runtime_error" && event.condition === "a";
+                    finishSummaries("error", event.condition, skipB);
                     const elementId = event.condition === "a"
                         ? "model-1-text"
                         : "model-2-text";
@@ -552,7 +890,7 @@ run.addEventListener("click", async function(){
                     // Handle the case where a runtime error in condition A
                     // prevents condition B from running. We need to stop its
                     // loading state manually.
-                    if (event.error_type === "runtime_error" && event.condition === "a") {
+                    if (skipB) {
                         loadingConditions.b = false;
 
                         document.getElementById("model-2-text").textContent =
@@ -578,6 +916,7 @@ run.addEventListener("click", async function(){
             throw new Error("Stream ended before the experiment completed.");
         }    
     } catch (error) {
+        finishSummaries("interrupted");
         console.error(error);
 
         for (const condition of ["a", "b"]) {

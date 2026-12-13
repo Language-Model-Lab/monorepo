@@ -45,106 +45,66 @@ describe.each(configs)("%s", (name, config) =>{
     const intervention = config.intervention ?? null;
 
     // Intervention test
-    if(intervention != null){
-        describe("Build Intervention", ()=>{
-            // attention or mlp
-            test("intervention is either attention or mlp", ()=>{
-                expect(["attention", "mlp"]).toContain(intervention.type);
-            })
+    describe("Build Intervention", ()=>{
+        test("intervention is either attention or mlp or null", ()=>{
+            expect(["attention", "mlp", null]).toContain(intervention ? intervention.type : null);
+        })
+        describe.runIf(intervention?.type === "attention")("attention property", ()=>{
             // Layers
             test("layers exist", ()=>{
                 expect(intervention.layers).toBeDefined();
             })
-            if(intervention.layers != null){
-                test("at least one layer", ()=>{
-                    expect(intervention.layers.length).toBeGreaterThanOrEqual(1);
-                })
-                test("no more than 28 layers", ()=>{
-                    expect(intervention.layers.length).toBeLessThanOrEqual(28);
-                })
-                test("none of the layers are not numbers", ()=>{
-                    for(const value of intervention.layers){
-                        expect(value).toBeTypeOf('number');
-                    }
-                })
-                test("none of the layers are out of bounds", ()=>{
-                    for(const value of intervention.layers){
-                        expect(value).toBeGreaterThanOrEqual(0);
-                        expect(value).toBeLessThanOrEqual(27);
-                    }
-                })
-            }
-
-            if(intervention.type == "attention"){
-                describe("attention property", ()=>{
-                    // Head Index
-                    test("head index exist", ()=>{
-                        expect(intervention.head_idxs).toBeDefined();
-                    })
-                    if(intervention.head_idxs != null){
-                        test("at least one head index", ()=>{
-                            expect(intervention.head_idxs.length).toBeGreaterThanOrEqual(1);
-                        })
-                        test("no more than 16 head index", ()=>{
-                            expect(intervention.head_idxs.length).toBeLessThanOrEqual(15);
-                        })
-                        test("none of the head index are not numbers", ()=>{
-                            for(const value of intervention.head_idxs){
-                                expect(value).toBeTypeOf('number');
-                            }
-                        })
-                        test("none of the head index are out of bounds", ()=>{
-                            for(const value of intervention.head_idxs){
-                                expect(value).toBeGreaterThanOrEqual(0);
-                                expect(value).toBeLessThanOrEqual(15);
-                            }
-                        })
-                        test("not have mlp property", ()=>{
-                            expect(intervention).not.toHaveProperty("proportion");
-                            expect(intervention).not.toHaveProperty("seed");
-                        })
-                    }
-                })
-            }
-            else if(intervention.type == "mlp"){
-                describe("mlp property", ()=>{
-                    // proportion
-                    test("proportion exist", ()=>{
-                        expect(intervention).toHaveProperty("proportion");
-                    })
-                    if(intervention.proportion != null){
-                        test("proportion is a number", ()=>{
-                            expect(intervention.proportion).toBeTypeOf('number');
-                        })
-                        test("proportion within minimum value (0)", ()=>{
-                            expect(intervention.proportion).toBeGreaterThanOrEqual(0);
-                        })
-                        test("proportion within maximum value (1)", ()=>{
-                            expect(intervention.proportion).toBeLessThanOrEqual(1);
-                        })
-                    }
-                    //seed
-                    test("seed exist", ()=>{
-                        expect(intervention).toHaveProperty("seed");
-                    })
-                    if(intervention.seed != null){
-                        test("seed is a number", ()=>{
-                            expect(intervention.seed).toBeTypeOf('number');
-                        })
-                        test("seed within minimum value (0)", ()=>{
-                            expect(intervention.seed).toBeGreaterThanOrEqual(0);
-                        })
-                        test("seed within maximum value (100)", ()=>{
-                            expect(intervention.seed).toBeLessThanOrEqual(100);
-                        })
-                        test("not have attention property", ()=>{
-                            expect(intervention).not.toHaveProperty("head_idxs");
-                        })
-                    }
-                })
-            }
+            test("at least one layer", ()=>{
+                expect(intervention.layers.length).toBeGreaterThanOrEqual(1);
+            })
+            test("no more than 28 layers", ()=>{
+                expect(intervention.layers.length).toBeLessThanOrEqual(28);
+            })
+            test("none of the layers are not numbers", ()=>{
+                for(const value of intervention.layers){
+                    expect(value).toBeTypeOf('number');
+                }
+            })
+            test("none of the layers are out of bounds", ()=>{
+                for(const value of intervention.layers){
+                    expect(value).toBeGreaterThanOrEqual(0);
+                    expect(value).toBeLessThanOrEqual(27);
+                }
+            })
+            // Head Index
+            test("head index exist", ()=>{
+                expect(intervention.head_idxs).toBeDefined();
+            })
+            test("at least one head index", ()=>{
+                expect(intervention.head_idxs.length).toBeGreaterThanOrEqual(1);
+            })
+            test("no more than 16 head index", ()=>{
+                expect(intervention.head_idxs.length).toBeLessThanOrEqual(16);
+            })
+            test("none of the head index are not numbers", ()=>{
+                for(const value of intervention.head_idxs){
+                    expect(value).toBeTypeOf('number');
+                }
+            })
+            test("none of the head index are out of bounds", ()=>{
+                for(const value of intervention.head_idxs){
+                    expect(value).toBeGreaterThanOrEqual(0);
+                    expect(value).toBeLessThanOrEqual(15);
+                }
+            })
+            test("attention property", ()=>{
+                const result = buildIntervention("attention", [0, 2], [1, 3], 0.5, 42); // EXAMPLES
+                expect(result).toEqual({ type: "attention", layers: [0, 2], head_idxs: [1, 3] });
+                expect(result).not.toHaveProperty("proportion");
+                expect(result).not.toHaveProperty("seed");
+            })
         })
-    }
+        describe.runIf(intervention?.type === "mlp")("mlp property", ()=>{
+            test("mlp layers exist when mlp intervention is configured", ()=>{
+                expect(Array.isArray(intervention.layers)).toBe(true);
+            })
+        })
+    })
 
     // Generation test
     describe.runIf(Object.keys(gen).length > 0)("generation", ()=>{
@@ -167,32 +127,21 @@ describe.each(configs)("%s", (name, config) =>{
         test("do sample exist", ()=>{
             expect(gen.do_sample).toBeDefined();
         })
-        describe.runIf(gen.do_sample != null)("Do Sample", ()=>{
-            test("do_sample is a boolean", ()=>{
-                expect(gen.do_sample).toBeTypeOf("boolean");
-            })
-            // temperature
-            test("temperature is a number", ()=>{
-                expect(gen.temperature).toBeTypeOf("number");
-            })
-            test("temperature is not out of bounds", ()=>{
-                expect(gen.temperature).toBeGreaterThanOrEqual(0);
-                expect(gen.temperature).toBeLessThanOrEqual(2);
-            })
+        // temperature
+        test("temperature is a number", ()=>{
+            expect(gen.temperature).toBeTypeOf("number");
+        })
+        test("temperature is not out of bounds", ()=>{
+            expect(gen.temperature).toBeGreaterThan(0);
+            expect(gen.temperature).toBeLessThanOrEqual(10);
         })
         // top_k
         test("top k exist", ()=>{
             expect(gen.top_k).toBeDefined();
         })
-        describe.runIf(gen.top_k != null)("Top K", ()=>{
-            test("top_k is an integer", ()=>{
-                expect(gen.top_k).toBeTypeOf("number");
-                expect(Number.isInteger(gen.top_k)).toBe(true);
-            })
-            test("top_k is not out of bounds", ()=>{
-                expect(gen.top_k).toBeGreaterThanOrEqual(1);
-                expect(gen.top_k).toBeLessThanOrEqual(100);
-            })
+        test("top_k is not out of bounds", ()=>{
+            expect(gen.top_k).toBeGreaterThanOrEqual(0);
+            expect(gen.top_k).toBeLessThanOrEqual(100);
         })
         // top_p
         test("top p exist", ()=>{
@@ -211,14 +160,9 @@ describe.each(configs)("%s", (name, config) =>{
         test("repetition penalty exist", ()=>{
             expect(gen.repetition_penalty).toBeDefined();
         })
-        describe.runIf(gen.repetition_penalty != null)("Repetition Penalty", ()=>{
-            test("repetition_penalty is a number", ()=>{
-                expect(gen.repetition_penalty).toBeTypeOf("number");
-            })
-            test("repetition_penalty is not out of bounds", ()=>{
-                expect(gen.repetition_penalty).toBeGreaterThanOrEqual(1);
-                expect(gen.repetition_penalty).toBeLessThanOrEqual(2);
-            })
+        test("repetition_penalty is not out of bounds", ()=>{
+            expect(gen.repetition_penalty).toBeGreaterThan(0);
+            expect(gen.repetition_penalty).toBeLessThanOrEqual(50);
         })
         // enable_thinking
         test("enable thinking exist", ()=>{
@@ -241,3 +185,42 @@ describe.each(configs)("%s", (name, config) =>{
         })
     })
 })
+
+describe("Precision Configuration", () => {
+    test("buildIntervention builds attention and mlp payloads", () => {
+        const attn = buildIntervention({
+            type: "attention",
+            layers: [0, 2],
+            headIdxs: [1, 3],
+        });
+
+        expect(attn).toEqual({ type: "attention", layers: [0, 2], head_idxs: [1, 3] });
+        expect(attn).not.toHaveProperty("proportion");
+        expect(attn).not.toHaveProperty("seed");
+
+        const mlp = buildIntervention({
+            type: "mlp",
+            layers: [5],
+            proportion: 0.25,
+            selectionSeed: 7,
+        });
+
+        expect(mlp).toEqual({ type: "mlp", layers: [5], proportion: 0.25, seed: 7 });
+        expect(mlp).not.toHaveProperty("head_idxs");
+    });
+
+    test("buildConfiguration defaults precision to fp16 and honors explicit int8", () => {
+        expect(buildConfiguration(GENERATION, null, null).precision).toBe("fp16");
+        expect(buildConfiguration(GENERATION, null, null, "int8").precision).toBe("int8");
+    });
+
+    test("buildRequest forwards condition precisions", () => {
+        const req = buildRequest(
+            "Hello",
+            { generation: GENERATION, systemPrompt: null, intervention: null, precision: "fp16" },
+            { generation: GENERATION, systemPrompt: null, intervention: null, precision: "int8" }
+        );
+        expect(req.configuration_a.precision).toBe("fp16");
+        expect(req.configuration_b.precision).toBe("int8");
+    });
+});

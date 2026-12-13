@@ -22,6 +22,12 @@ def test_output_types_and_shapes(weight):
     assert scales.dtype == torch.float32 and scales.shape == (weight.shape[0],)
 
 
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_nonfinite_weights_are_rejected(value):
+    with pytest.raises(ValueError, match="nonfinite weights"):
+        quantize_int8_per_channel(torch.tensor([[1., value]]))
+
+
 def test_round_trip_error_within_half_step(weight):
     q, scales = quantize_int8_per_channel(weight)
     err = (dequantize_int8_per_channel(q, scales) - weight).abs()

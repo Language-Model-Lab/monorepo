@@ -1,7 +1,17 @@
 import time
+import math
 from collections.abc import Callable
 
 from quant.bench.telemetry import TelemetrySampler, is_stable, stability, window
+
+
+def accepted_attempt(attempts: list[dict]) -> dict:
+    """Select only an accepted block with finite, positive timings; exhausted retries are a failure."""
+    for attempt in reversed(attempts):
+        times = attempt["times_ms"]
+        if attempt["accepted"] and times and all(math.isfinite(t) and t > 0 for t in times):
+            return attempt
+    raise ValueError("no accepted block with finite, positive timings")
 
 
 def timed_block(
@@ -23,6 +33,8 @@ def timed_block(
     example cuBLAS handles on the first F.linear) takes CPU time with the GPU idle, and would otherwise fill
     the first block's telemetry window with idle readings.
     """
+    if max_attempts < 1 or min_duration_s < 0:
+        raise ValueError("max_attempts must be positive and min_duration_s nonnegative")
     measure()
     attempts = []
     for attempt in range(max_attempts):
