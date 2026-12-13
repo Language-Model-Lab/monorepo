@@ -1,56 +1,89 @@
-/* ==============================================================
-   BASIC STYLE - body, .class and #id selectors only
-   One declaration per line, grouped by section
-   ============================================================= */
- 
+/* ---------- TOKENS ---------- */
+:root{
+    --bg: #eef0f7;
+    --surface: #ffffff;
+    --ink: #1b1d2b;
+    --text: #1b1d2b;
+    --muted: #6b7085;
+    --line: #dfe2ee;
+    --fill: #f4f5fb;
+    --fill-strong: #e4e7f2;
+
+    --primary: #4f46e5;
+    --primary-dark: #4338ca;
+    --primary-soft: #eceafd;
+
+    --a: #0d9488;
+    --a-soft: #e6f6f4;
+    --b: #ef7d2d;
+    --b-soft: #fff0e4;
+
+    --radius: 14px;
+    --radius-sm: 8px;
+    --shadow: 0 1px 2px rgba(27, 29, 43, 0.06), 0 8px 24px rgba(27, 29, 43, 0.07);
+    --shadow-sm: 0 1px 2px rgba(27, 29, 43, 0.08);
+
+    --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Consolas, monospace;
+}
+
 /* ---------- PAGE ---------- */
+*{
+    box-sizing: border-box;
+}
+
 body{
-    margin-top: 0px;
+    margin: 0;
     margin-left: 6%;
     margin-right: 6%;
-    padding-top: 90px;
-    background: #f4f3ef;
-    color: #111;
-    font-family: Arial, sans-serif;
+    padding-top: 92px;
+    padding-bottom: 56px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
     font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
 }
- 
-/* Keyboard focus (so you can see where you are when pressing Tab) */
-button:focus-visible{
-    outline: 2px solid #e88f50;
+
+button:focus-visible,
+input:focus-visible{
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
 }
- 
-input:focus-visible{
-    outline: 2px solid #e88f50;
-    outline-offset: 1px;
-}
- 
+
 /* ---------- LAYOUT HELPERS ---------- */
 .horizontal-container{
     display: flex;
     flex-direction: row;
     justify-content: space-around;
     align-items: center;
-    gap: 14px;
+    gap: 18px;
 }
- 
+
 .vertical-container{
     flex: 1;
-    box-sizing: border-box;
-    padding: 12px 18px;
-    background: white;
-    border: 1px solid #e4e2dc;
-    border-radius: 12px;
+    padding: 16px 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--a);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
 }
- 
+
+/* Condition B stats (4th to 6th cards) use the orange accent */
+.vertical-container:nth-child(n+4){
+    border-left-color: var(--b);
+}
+
 .vertical-container p{
-    margin: 4px 0;
+    margin: 2px 0;
     font-size: 12px;
-    color: #6b6b66;
+    font-weight: 500;
+    color: var(--muted);
 }
- 
-/* ---------- TOP BAR (stays at the top of the browser) ---------- */
+
+/* ---------- TOP BAR ---------- */
 #top-bar{
     display: flex;
     flex-direction: row;
@@ -60,474 +93,705 @@ input:focus-visible{
     top: 0;
     left: 0;
     z-index: 10;
-    box-sizing: border-box;
     width: 100%;
-    padding: 12px 40px;
-    background: #fbfaf8;
-    border-bottom: 1px solid #e4e2dc;
+    padding: 16px 40px;
+    background: var(--ink);
+    color: #fff;
+    box-shadow: 0 2px 12px rgba(27, 29, 43, 0.25);
 }
- 
+
 #top-bar .horizontal-container{
     justify-content: flex-start;
-    gap: 24px;
+    gap: 28px;
 }
- 
+
 #top-bar h1{
     margin: 0;
-    font-size: 18px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #fff;
 }
- 
+
 #top-bar h2{
     margin: 0;
+    padding: 4px 0;
     font-size: 13px;
-    font-weight: normal;
-    color: #6b6b66;
+    font-weight: 500;
+    color: #a9aec6;
+    border-bottom: 2px solid transparent;
     cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
 }
- 
+
 #top-bar h2:hover{
-    color: #111;
+    color: #fff;
+    border-bottom-color: var(--primary);
 }
- 
+
 #top-bar p{
     margin: 0;
     font-size: 12px;
-    color: #6b6b66;
+    color: #a9aec6;
 }
- 
-/* Add class="live-status" to the "Live model online" paragraph */
+
 .live-status{
-    color: #2f8f4e;
+    color: #4ade80;
 }
- 
+
 /* ---------- LEFT COLUMN ---------- */
 #left-side{
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    margin: 0px 0 40px 0;
+    gap: 22px;
+    margin: 0;
 }
- 
+
 /* ---------- PROMPT ---------- */
 #prompt{
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px 14px;
-    font-size: 15px;
-    background: white;
-    border: 1px solid #e4e2dc;
-    border-radius: 12px;
+    gap: 14px;
+    padding: 10px 10px 10px 20px;
+    font-size: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
 }
- 
+
 #prompt p{
     margin: 0;
-    font-weight: bold;
+    font-weight: 700;
+    color: var(--primary);
 }
- 
+
 #prompt-input{
     flex: 1;
-    padding: 10px 12px;
+    padding: 12px 14px;
+    font-family: inherit;
     font-size: 15px;
-    background: #f9f9f9;
-    border: 1px solid #e4e2dc;
-    border-radius: 8px;
+    color: var(--text);
+    background: var(--fill);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
 }
- 
+
+#prompt-input:focus-visible{
+    outline: none;
+    background: var(--surface);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
 /* ---------- SHARED ---------- */
 #shared{
-    font-size: 12px;
-    color: #6b6b66;
+    font-size: 13px;
+    color: var(--muted);
 }
- 
+
 #shared p{
     margin: 0;
 }
- 
-.shared-info{
-    padding: 5px 10px;
-    font-family: Consolas, monospace;
-    color: #111;
-    background: white;
-    border: 1px solid #e4e2dc;
-    border-radius: 6px;
+
+#shared button{
+    margin-left: 6px;
+    padding: 6px 14px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--primary);
+    background: var(--primary-soft);
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
 }
- 
+
+#shared button:hover{
+    color: #fff;
+    background: var(--primary);
+}
+
+.shared-info{
+    padding: 4px 10px;
+    font-family: var(--mono);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+}
+
 /* ---------- MODEL OPTION ---------- */
 .model-option{
     display: flex;
     align-items: center;
     gap: 8px;
 }
- 
-/* Small grey buttons (the debug ones). Single/Double override this below */
+
 .model-option button{
-    padding: 6px 10px;
-    font-size: 11px;
-    color: #111;
-    background: #e9e7e1;
-    border: none;
-    border-radius: 6px;
+    padding: 7px 14px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-sm);
     cursor: pointer;
 }
- 
+
 .model-option h2{
     margin: 0 0 0 20px;
-    font-size: 11px;
-    color: #6b6b66;
+    font-size: 12px;
+    color: var(--muted);
 }
- 
+
 /* ---------- MODEL CARDS ---------- */
 #model-1, #model-2{
     flex: 1;
-    box-sizing: border-box;
+    align-self: stretch;
     min-width: 0;
-    min-height: 245px;
-    padding: 4px 24px 18px 24px;
-    background: white;
-    border: 1px solid #e4e2dc;
-    border-radius: 12px;
+    min-height: 250px;
+    padding: 6px 26px 22px 26px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
 }
- 
-/* Coloured top edge so you can tell the two models apart */
+
 #model-1{
-    border-top: 4px solid #6b6b66;
+    border-top: 5px solid var(--a);
 }
- 
+
 #model-2{
-    border-top: 4px solid #e88f50;
+    border-top: 5px solid var(--b);
 }
- 
+
 .model-info{
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 11px;
-    font-family: Consolas, monospace;
-    color: #6b6b66;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--muted);
 }
- 
+
 .model-info h1{
-    margin: 12px 0;
+    margin: 14px 0;
     font-size: 18px;
-    font-family: Arial, sans-serif;
-    color: #111;
+    font-weight: 700;
+    color: var(--text);
 }
- 
+
+#model-info-1 h1{
+    color: var(--a);
+}
+
+#model-info-2 h1{
+    color: var(--b);
+}
+
 .model-info p{
     margin: 0;
+    padding: 3px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--fill);
+    border-radius: 999px;
 }
- 
+
 .model-text{
-    font-size: 16px;
-    line-height: 1.9;
+    max-width: 70ch;
+    font-size: 15px;
+    line-height: 1.75;
 }
- 
-.low{ background: #fbe3cf; }
-.mid{ background: #f2b98a; }
-.high{ background: #e88f50; }
- 
+
+.low{ background: var(--a-soft); }
+.mid{ background: #b7e4de; }
+.high{ background: #6fcdc3; }
+
+/* ---------- SYSTEM PROMPT ---------- */
+#system-prompt-display{
+    align-items: flex-start;
+    padding: 16px 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+}
+
+#system-prompt-display > div{
+    flex: 1;
+}
+
+#system-prompt-display h1{
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+}
+
+#system-prompt-display input{
+    width: 100%;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--fill);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+}
+
+#system-prompt-display input:focus-visible{
+    outline: none;
+    background: var(--surface);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
 /* ---------- RESET BUTTONS ---------- */
 #model-reset{
-    gap: 14px;
+    gap: 12px;
 }
- 
-/* ---------- CONFIGURATION (word-info) ---------- */
+
+#model-reset:empty{
+    display: none;
+}
+
+/* ---------- CONFIGURATION ---------- */
 .word-info{
     align-items: flex-start;
-    gap: 20px;
-    padding: 16px 24px;
-    background: white;
-    border: 1px solid #e4e2dc;
-    border-radius: 12px;
+    gap: 28px;
+    padding: 22px 26px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
 }
- 
+
 #input-prompt-1, #input-prompt-2{
     flex: 1;
 }
- 
-/* ---------- BUTTONS: all grey ---------- */
+
+#input-prompt-2{
+    padding-left: 28px;
+    border-left: 1px solid var(--line);
+}
+
+/* Colored underline under each "Configuration" title */
+#input-prompt-1 .generate-form > h1{
+    padding-bottom: 8px;
+    border-bottom: 3px solid var(--a);
+}
+
+#input-prompt-2 .generate-form > h1{
+    padding-bottom: 8px;
+    border-bottom: 3px solid var(--b);
+}
+
+/* ---------- BUTTONS ---------- */
 #double-model, #system-prompt, #model-1-reset, #model-2-reset, #attention-a, #mlp-a, #attention-b, #mlp-b{
-    padding: 10px 16px;
+    padding: 10px 18px;
+    font-family: inherit;
     font-size: 13px;
-    font-weight: bold;
-    color: #111;
-    background: #dcdad4;
+    font-weight: 600;
+    color: var(--text);
+    background: var(--fill-strong);
     border: none;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
 }
- 
+
 #single-model{
-    padding: 10px 16px;
+    padding: 10px 18px;
+    font-family: inherit;
     font-size: 13px;
-    font-weight: bold;
-    color: #dcdad4;
-    background: black;
+    font-weight: 600;
+    color: #fff;
+    background: var(--ink);
     border: none;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
 }
- 
-#single-model:active, #double-model:active, #system-prompt:active ,#model-1-reset:active, #model-2-reset:active{
-    background-color: #b6b4af;
+
+#double-model:hover, #system-prompt:hover, #model-1-reset:hover, #model-2-reset:hover{
+    background: #d3d7ea;
 }
- 
-#model-1-reset, #model-2-reset, #attention, #mlp{
+
+#single-model:active, #double-model:active, #system-prompt:active, #model-1-reset:active, #model-2-reset:active{
+    background: #b9bed8;
+    transform: translateY(1px);
+}
+
+#model-1-reset, #model-2-reset, #attention-a, #mlp-a, #attention-b, #mlp-b{
     flex: 1;
 }
- 
-/* ---------- BUTTON: Run comparison (dark) ---------- */
+
+/* ---------- RUN BUTTON ---------- */
 .dark-button{
-    padding: 12px 24px;
-    font-size: 13px;
-    font-weight: bold;
-    color: white;
-    background: #111;
+    padding: 12px 26px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--primary);
     border: none;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
     cursor: pointer;
+    transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
 }
- 
+
 .dark-button:hover{
-    background: #333;
+    background: var(--primary-dark);
+    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.45);
 }
- 
+
+.dark-button:active{
+    transform: translateY(1px);
+}
+
 .dark-button:disabled{
-    background: #8a8a85;
+    background: #a5a8c4;
+    box-shadow: none;
+    cursor: not-allowed;
 }
- 
+
 /* ---------- FORM ---------- */
 .generate-form{
-    width: 100%;
-    box-sizing: border-box;
-    padding: 16px;
-    border: 1px solid #e4e2dc;
-    border-radius: 8px;
-    background: #f9f9f9;
     display: flex;
     flex-direction: column;
     gap: 12px;
+    width: 100%;
     min-width: 220px;
+    padding: 0;
+    background: none;
+    border: none;
 }
- 
+
 .generate-form h1{
-    margin: 0 0 8px;
-    font-size: 1.1rem;
-    text-align: center;
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 700;
+    text-align: left;
 }
- 
+
 .generate-form label{
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
-    font-size: 0.9rem;
+    gap: 10px;
+    font-size: 13px;
 }
- 
+
 /* Setting names (max_new_tokens, top_k ...) */
 .generate-form label h1{
+    flex: 1;
     margin: 0;
-    font-size: 0.9rem;
-    font-weight: normal;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
     text-align: left;
 }
- 
+
 .generate-form input[type="number"]{
-    width: 90px;
-    height: 20px;
-    font-size: 1rem;
-    padding: 4px 6px;
-    border: 1px solid #aaa;
-    border-radius: 4px;
+    width: 88px;
+    height: 34px;
+    padding: 4px 10px;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--fill);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
 }
- 
+
+.generate-form input[type="number"]:focus-visible{
+    outline: none;
+    background: var(--surface);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
 .generate-form input[type="checkbox"]{
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
+    margin: 0 4px;
+    accent-color: var(--primary);
+    cursor: pointer;
 }
- 
+
 /* Greyed out when Single Model is selected */
 input:disabled{
-    background: #ececea;
+    background: var(--fill-strong);
+    color: #a0a5bd;
     cursor: not-allowed;
 }
- 
+
 /* ---------- INTERVENTION ---------- */
-/* ---------- INTERVENTION A AND B (side by side) ---------- */
 .intervention-box{
-    flex: 1 1 0;               /* A and B each take half the row */
-    min-width: 0;              /* lets the box shrink so content can't push it wider */
-    align-self: stretch;       /* both boxes the same height */
-    box-sizing: border-box;
-    padding: 16px 24px;
-    background: white;
-    border: 1px solid #e4e2dc;
-    border-radius: 12px;
+    flex: 1 1 0;
+    min-width: 0;
+    align-self: stretch;
+    padding: 22px 26px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 5px solid var(--a);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+#intervention .intervention-box:last-child{
+    border-top-color: var(--b);
 }
 
 .intervention-header{
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 12px;
+    margin-bottom: 16px;
 }
 
 .intervention-header h1{
     margin: 0;
-    font-size: 1.1rem;
+    font-size: 15px;
+    font-weight: 700;
 }
 
-/* The form is already inside a card, so remove its own box */
-.intervention-box .generate-form{
-    padding: 0;
-    border: none;
-    background: none;
+.intervention-header input[type="checkbox"]{
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--primary);
+    cursor: pointer;
 }
 
-/* Rows of buttons, layers and heads wrap onto new lines instead of overflowing */
 .intervention-box .horizontal-container{
     flex-wrap: wrap;
     justify-content: flex-start;
-    gap: 8px;
+    gap: 7px;
 }
- 
+
+.intervention-box .horizontal-container > h1{
+    margin: 0 6px 0 2px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
 /* ---------- LAYER AND HEAD TILES ---------- */
-.layers, .idxs{
+.layers, .idxs,
+.layers1, .idxs1,
+.layers2, .idxs2{
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
-    width: 44px;
+    gap: 3px;
+    width: 40px;
     padding: 6px 0;
-    background: #f9f9f9;
-    border: 1px solid #e4e2dc;
-    border-radius: 6px;
+    background: var(--fill);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    transition: background 0.1s, border-color 0.1s;
 }
- 
-.layers label h1, .idxs label h1{
+
+.generate-form .layers label, .generate-form .idxs label,
+.generate-form .layers1 label, .generate-form .idxs1 label,
+.generate-form .layers2 label, .generate-form .idxs2 label{
+    justify-content: center;
+}
+
+.generate-form .layers label h1, .generate-form .idxs label h1,
+.generate-form .layers1 label h1, .generate-form .idxs1 label h1,
+.generate-form .layers2 label h1, .generate-form .idxs2 label h1{
+    flex: none;
     margin: 0;
-    font-size: 0.8rem;
+    font-family: var(--font);
+    font-size: 12px;
+    font-weight: 600;
     text-align: center;
 }
- 
-.layers input[type="checkbox"], .idxs input[type="checkbox"]{
-    width: 18px;
-    height: 18px;
+
+.layers input[type="checkbox"], .idxs input[type="checkbox"],
+.layers1 input[type="checkbox"], .idxs1 input[type="checkbox"],
+.layers2 input[type="checkbox"], .idxs2 input[type="checkbox"]{
+    width: 16px;
+    height: 16px;
     margin: 0;
+    accent-color: var(--primary);
     cursor: pointer;
 }
- 
-/* Highlight a tile when its box is ticked */
-.layers:has(input:checked), .idxs:has(input:checked){
-    background: #fbe3cf;
-    border-color: #e88f50;
+
+.layers:has(input:checked), .idxs:has(input:checked),
+.layers1:has(input:checked), .idxs1:has(input:checked),
+.layers2:has(input:checked), .idxs2:has(input:checked){
+    background: var(--primary-soft);
+    border-color: var(--primary);
 }
- 
-/* ---------- LATENCY ---------- */
-#condition-a-latency, #condition-b-latency, #condition-a-tokens, #condition-b-tokens, #condition-a-token-per-second, #condition-b-token-per-second{
-    margin: 6px 0;
-    font-size: 22px;
-    font-weight: bold;
-    color: #111;
+
+.layers:has(input:checked) h1, .idxs:has(input:checked) h1,
+.layers1:has(input:checked) h1, .idxs1:has(input:checked) h1,
+.layers2:has(input:checked) h1, .idxs2:has(input:checked) h1{
+    color: var(--primary-dark);
 }
- 
+
+/* ---------- STATS ---------- */
+#condition-a-latency, #condition-a-tokens, #condition-a-token-per-second{
+    margin: 4px 0 0;
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--a);
+}
+
+#condition-b-latency, #condition-b-tokens, #condition-b-token-per-second{
+    margin: 4px 0 0;
+    font-size: 24px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--b);
+}
+
 /* ---------- SMALL SCREENS ---------- */
 @media (max-width: 800px){
     body{
         margin-left: 3%;
         margin-right: 3%;
     }
- 
+
+    #top-bar{
+        padding: 12px 16px;
+    }
+
     #top-bar .horizontal-container + .horizontal-container{
         display: none;
     }
+
+    #model, .word-info, #stats, #intervention{
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    #input-prompt-2{
+        padding-left: 0;
+        padding-top: 20px;
+        border-left: none;
+        border-top: 1px solid var(--line);
+    }
 }
 
-/* ---------- TOOL TIP ---------- */
-.tooltip-container {
+/* ---------- TOOLTIP ---------- */
+.tooltip-container{
     position: relative;
-    display: inline-block;
-    cursor: help;
-    font-weight: bold;
-    border: 1px solid #555;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--primary);
+    background: var(--primary-soft);
+    border: none;
     border-radius: 50%;
-    width: 22px;
-    height: 22px;
-    text-align: center;
-    line-height: 20px;
-    background-color: #f0f0f0;
-    color: #333;
+    cursor: help;
+    transition: background 0.15s, color 0.15s;
 }
 
-.tooltip-text {
-    visibility: hidden;
-    width: 180px;
-    background-color: #333;
+.tooltip-container:hover{
     color: #fff;
-    text-align: center;
-    border-radius: 6px;
-    padding: 6px 8px;
+    background: var(--primary);
+}
+
+.tooltip-text{
+    visibility: hidden;
     position: absolute;
-    z-index: 10;
-    bottom: 125%; /* Positions the box above the icon */
+    bottom: 140%;
     left: 50%;
+    z-index: 10;
+    width: 210px;
+    padding: 9px 12px;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.45;
+    text-align: left;
+    color: #fff;
+    background: var(--ink);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 8px 24px rgba(27, 29, 43, 0.3);
     transform: translateX(-50%);
     opacity: 0;
-    transition: opacity 0.3s ease;
-    font-size: 14px;
-    font-weight: normal;
+    transition: opacity 0.15s;
+    pointer-events: none;
 }
 
-.tooltip-container:hover .tooltip-text {
+.tooltip-container:hover .tooltip-text{
     visibility: visible;
     opacity: 1;
 }
 
 /* ---------- TUTORIAL ---------- */
-
-.tutorial-card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  background: white;
-  padding: 20px;
-  border-radius: 8px;
-  max-width: 1000px;
-  margin: 20px auto;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+.tutorial-card{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    max-width: 1000px;
+    margin: 8px auto;
+    padding: 22px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
 }
 
-.display-window {
-  text-align: center;
+.display-window{
+    text-align: center;
 }
 
-.display-window img {
-  max-width: 100%;
-  height: auto;
-  display: block;
-  margin-bottom: 10px;
-  border-radius: 4px;
+.display-window img{
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
 }
 
-.nav-arrow {
-  background: black;
-  color: white;
-  border: none;
-  font-size: 24px;
-  padding: 10px 15px;
-  border-radius: 20%;
-  cursor: pointer;
+.nav-arrow{
+    padding: 10px 16px;
+    font-family: inherit;
+    font-size: 16px;
+    color: #fff;
+    background: var(--primary);
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.15s;
 }
 
-.nav-arrow:disabled {
-  background: #ccc;
-  cursor: not-allowed;
+.nav-arrow:hover{
+    background: var(--primary-dark);
 }
 
-#stepText {
-  font-family: sans-serif;
-  font-size: 14px;
-  color: #666;
+.nav-arrow:disabled{
+    background: var(--fill-strong);
+    color: #a0a5bd;
+    cursor: not-allowed;
+}
+
+#stepText{
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* ---------- REDUCED MOTION ---------- */
+@media (prefers-reduced-motion: reduce){
+    *{
+        transition: none !important;
+    }
 }
